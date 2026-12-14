@@ -653,9 +653,13 @@ function iceScene(seed=1){const L=250,VMAX=16,HOR=250,GYb=690;
   if(v>8)for(let i=0;i<6;i++){const x=(i*97+d*40)%480,y=300+((i*53)%300);line(x,y,x-v*2,y+v*.6,'rgba(255,255,255,.6)',2)}
   // skater
   const spinning=spin>0,a=Math.cos(spinA);
-  g.save();g.translate(240+lean*18,GYb+14);g.rotate(spinning?0:lean*.1);g.scale(spinning?Math.max(.14,Math.abs(a))*1.5:1.5,1.5);
+  g.save();g.translate(240+lean*18,GYb-8);g.rotate(spinning?0:lean*.1);g.scale(spinning?Math.max(.14,Math.abs(a))*1.5:1.5,1.5);
   if(spinning){g.beginPath();g.ellipse(0,0,46,9,0,0,7);g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.stroke()}
-  kid(save.who,0,0,1,stride*1.4,false);for(const s2 of[-1,1])line(s2*10-11,5,s2*10+11,5,'#e3eef8',3.5);g.restore();
+  kid(save.who,0,0,1,stride*1.4,false);{const sw=Math.sin(stride*1.4)*6;for(const s2 of[-1,1]){const cx=s2*(10+sw);
+   rr(cx-11,-16,22,20,6,'#fff',INK,2.5);rr(cx-11,-16,22,6,3,'#e8413c',INK,2);line(cx-4,-6,cx+4,-6,'#9aa9b6',2);line(cx-4,-1,cx+4,-1,'#9aa9b6',2);
+   line(cx-7,4,cx-7,10,INK,3.5);line(cx+7,4,cx+7,10,INK,3.5);
+   g.beginPath();g.moveTo(cx-15,11);g.lineTo(cx+12,11);g.quadraticCurveTo(cx+19,11,cx+17,5);g.strokeStyle=INK;g.lineWidth=6;g.lineCap='round';g.stroke();
+   g.beginPath();g.moveTo(cx-15,11);g.lineTo(cx+12,11);g.quadraticCurveTo(cx+19,11,cx+17,5);g.strokeStyle='#dfe9f1';g.lineWidth=3;g.stroke()}}g.restore();
   if(pop>0)text(popT+'!',240,400-(1.3-pop)*60,Math.round(48+10*pop),'#ffd23f','center',INK);
   topbar('Eislaufen','⏱ '+time.toFixed(1)+' s');rr(10,60,460*Math.min(1,d/L),7,3,'#e8413c');
   text('Tempo '+Math.round(v*3.6)+' km/h',10,86,15,'#14304a','left','#fff');text('Pirouetten '+nsp+' (+'+pts+')',470,86,15,'#14304a','right','#fff');
