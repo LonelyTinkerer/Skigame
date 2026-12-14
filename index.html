@@ -151,7 +151,7 @@ function finishJoin(){if(net.on)return;net.on=true;net.score={h:0,g:0};fanfare()
 function launch(game,args={}){if(!net.on)return startGame(game,args,Math.random()*1e9|0);
  if(!net.host)return send('req',{game,args});
  const seed=Math.random()*1e9|0;net.round++;send('start',{game,args,seed});startGame(game,args,seed)}
-function startGame(game,a,seed){go(game==='jagd'?jagdScene(a):game==='where'?whereScene(seed):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='table'?tableScene(seed):game==='sled'?sledScene(seed):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
+function startGame(game,a,seed){go(game==='jagd'?jagdScene(a):game==='where'?whereScene(seed):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='table'?tableScene(seed):game==='sled'?(a&&a.diff!=null?sledScene(seed,a.diff):sledMenuScene()):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
 function toMap(){if(net.on)send('map');go(mapScene())}
 function rng(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function lobbyScene(note){let typed='',mode='menu';leave();
@@ -192,7 +192,7 @@ const PLACES=[
 let mapPos={x:147,y:430};
 function mapScene(){let target=null,t=0,me=mapPos;
  const to=p=>{target=p;beep(600,.05)};
- function medal(id){const v=save.best[bkey(id)];if(id==='pool')return'Wasserball';if(id==='splash')return'Eltern holen';if(v===undefined)return'Noch nicht gespielt';return id==='table'?'Rekord '+v+' Sachen':id==='pool'?'':id==='acro'?'Rekord '+v+' P.':id==='lift'?(v?'Rekord: '+v+' Stürze':'Ohne Sturz!'):id==='park'?'★'.repeat(v)+' Level':id==='frog'?'Bestes Level '+v:'Rekord '+v.toFixed(1)+' s'}
+ function medal(id){const v=save.best[bkey(id)];if(id==='pool')return'Wasserball';if(id==='sled'){const k=[2,1,0].find(q=>save.best[bkey('sled'+q)]!==undefined);return k===undefined?'Noch nicht gespielt':['Leicht ','Mittel ','Schwer '][k]+save.best[bkey('sled'+k)].toFixed(1)+' s'}if(id==='splash')return'Eltern holen';if(v===undefined)return'Noch nicht gespielt';return id==='table'?'Rekord '+v+' Sachen':id==='pool'?'':id==='acro'?'Rekord '+v+' P.':id==='lift'?(v?'Rekord: '+v+' Stürze':'Ohne Sturz!'):id==='park'?'★'.repeat(v)+' Level':id==='frog'?'Bestes Level '+v:'Rekord '+v.toFixed(1)+' s'}
  let sent=0;return{draw(dt){t+=dt;
   if(net.on&&(sent-=dt)<=0){sent=.1;send('where',{x:me.x,y:me.y})}
   g.fillStyle='#eef6fc';g.fillRect(0,0,W,H);
@@ -207,7 +207,7 @@ function mapScene(){let target=null,t=0,me=mapPos;
   const piste=(a,col)=>{g.beginPath();g.moveTo(a[0],a[1]);g.bezierCurveTo(...a.slice(2));g.strokeStyle=col;g.lineWidth=3;g.stroke()};
   piste([95,80,10,200,150,230,110,330],'#e8413c');piste([405,90,330,200,470,300,350,420],'#2f7fb5');piste([300,110,230,180,330,230,260,330],'#2b2b31');piste([40,440,120,470,40,530,110,590],'#2f7fb5');
   // lifts with gondolas
-  [[150,340,97,85],[345,455,405,98],[250,330,300,112],[150,580,30,430]].forEach(([x1,y1,x2,y2],j)=>{line(x1,y1,x2,y2,'#555',2);for(let i=0;i<3;i++){const f=(i/3+t*.035+j*.2)%1,x=x1+(x2-x1)*f,y=y1+(y2-y1)*f;rr(x-6,y+2,12,9,3,j%2?'#2f7fb5':'#e8413c',INK,1.2)}});
+  [[150,340,118,218],[118,218,97,85],[345,455,405,98],[250,330,300,112],[150,580,30,430]].forEach(([x1,y1,x2,y2],j)=>{line(x1,y1,x2,y2,'#555',2);for(let i=0;i<3;i++){const f=(i/3+t*.035+j*.2)%1,x=x1+(x2-x1)*f,y=y1+(y2-y1)*f;rr(x-6,y+2,12,9,3,j%2?'#2f7fb5':'#e8413c',INK,1.2)}});
   // Heidsee
   g.beginPath();g.ellipse(235,520,62,46,.25,0,7);g.fillStyle='#7cc4e8';g.fill();g.strokeStyle='#5aa9d2';g.lineWidth=3;g.stroke();text('Heidsee',235,520,14,'#14304a');
   // valley road and villages
@@ -221,7 +221,11 @@ function mapScene(){let target=null,t=0,me=mapPos;
   rr(300,262,56,32,3,'#a86f3f',INK,2.5);poly([[292,264],[328,240],[364,264]],'#e8413c',INK,2.5);rr(322,275,12,19,2,'#5a3820');line(374,292,374,272,INK,2);poly([[360,274],[388,274],[374,262]],'#ffd23f',INK,1.5);
   // drag lift
   line(155,215,230,160,'#444',3);line(230,160,230,195,'#444',5);const tx=192+Math.sin(t*1.5)*6;line(tx,188,tx,213,'#5a3820',3);line(tx-14,213,tx+14,213,'#5a3820',6);
-  // sledge run on the Rothorn side
+  // Rothorn: valley station, middle station, top; the sledge run starts in the middle and ends in the valley
+  g.beginPath();g.moveTo(118,222);g.bezierCurveTo(40,250,140,280,84,306);g.bezierCurveTo(60,320,110,330,138,338);g.strokeStyle='#8a5433';g.lineWidth=4;g.setLineDash([7,5]);g.stroke();g.setLineDash([]);
+  rr(107,206,24,16,3,'#c98d55',INK,2);poly([[104,207],[119,196],[134,207]],'#e8413c',INK,2);text('Mittelstation',92,236,11,'#5b4632','center','#fff');
+  rr(138,334,24,14,3,'#c98d55',INK,2);text('Tal',150,357,11,'#5b4632','center','#fff');text('Schlittelbahn',46,262,11,'#8a5433','center','#fff');
+  // sledge hut on the run
   line(62,322,112,322,'#5a3820',5);line(68,310,68,322,'#5a3820',4);line(102,310,102,322,'#5a3820',4);rr(60,302,48,9,3,'#c98d55',INK,2);g.beginPath();g.arc(112,314,9,-1.6,1.6);g.strokeStyle='#5a3820';g.lineWidth=4;g.stroke();
   // Soleval next to Dieschen
   rr(104,385,86,46,4,'#c98d55',INK,2.5);poly([[94,389],[147,352],[200,389]],'#7a4a2b',INK,2.5);poly([[125,367],[147,352],[169,367]],'#fff');for(let i=0;i<4;i++)rr(112+i*19,393,11,11,2,'#ffe89a',INK,1.2);rr(140,411,14,20,2,'#5a3820',INK,1.2);text('Dieschen',232,372,12,'#5b4632','center','#fff');
@@ -540,21 +544,40 @@ function tableScene(seed=1){const M=Matter,rand=rng(seed),GOAL=10,TY=545,HALF=19
  _aim(a,r){x=a;rot=r},_next:()=>({mass:current().mass,w:current().bounds.max.x-current().bounds.min.x})}}
 
 /* ---------- 7. sledging from the middle station ---------- */
-function sledScene(seed=1){const rand=rng(seed),N=1100,track=[];
+function sledMenuScene(){let t=0;
+ const lv=[['Leicht','Freie Bahn – nur die Kurven','#54a867'],['Mittel','Felsen und Schneemänner stehen im Weg','#e8a13c'],['Schwer','Skifahrer queren die Piste','#e8413c']];
+ return{draw(dt){t+=dt||0;
+  const sky=g.createLinearGradient(0,52,0,H);sky.addColorStop(0,'#14304a');sky.addColorStop(1,'#2d5a7c');g.fillStyle=sky;g.fillRect(0,0,W,H);
+  topbar('Schlitteln');text('Wie schwer soll es sein?',240,100,28,'#ffd23f','center',INK);
+  lv.forEach(([n,d,c],i)=>{const y=145+i*185,go=()=>launch('sled',{diff:i}),v=save.best[bkey('sled'+i)];
+   rr(24,y+6,432,160,18,'rgba(0,0,0,.35)');rr(24,y,432,160,18,'#fff7ea',c,4);
+   text(n,44,y+28,26,c,'left',INK);text(d,44,y+66,16,'#14304a','left');
+   text(v===undefined?'Noch nicht gespielt':'Rekord '+v.toFixed(1)+' s',44,y+96,15,'#5c6b7a','left');
+   btns.push({x:24,y,w:432,h:160,fn:go});button('Los geht’s ▶',290,y+104,150,42,go,c,18);
+   if(i===1){g.save();g.translate(380,y+60);g.scale(2.2,2.2);g.beginPath();g.ellipse(0,0,17,11,0,0,7);g.fillStyle='#7b8794';g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();g.restore()}
+   if(i===2){g.save();g.translate(380+Math.sin(t*2)*30,y+78);g.scale(1.6,1.6);skier(0,0,'#2f7fb5');g.restore()}});
+ }}}
+function skier(x,y,col){line(x-16,y,x+16,y,'#2b2b31',3);rr(x-7,y-26,14,22,4,col,INK,1.5);circ(x,y-33,6,'#f2c6a2',INK,1.5);rr(x-6.5,y-41,13,6,2,'#e8413c',INK,1.5)}
+function sledScene(seed=1,diff=0){const rand=rng(seed),N=1100,track=[];
  while(track.length<N+80){const straight=18+(rand()*30|0);for(let i=0;i<straight;i++)track.push(0);
   const c=(rand()<.5?-1:1)*(.45+rand()*.55),len=35+(rand()*45|0);for(let i=0;i<len;i++)track.push(c*Math.min(1,i/12,(len-i)/12))}
+ const obs=[];if(diff>0){let i=70,last=0;while(i<N-40){const o={i:i|0,mv:diff===2,ox:0,hit:false};
+  if(o.mv){o.b=(rand()-.5)*.5;o.a=.35+rand()*.2;o.f=1.3+rand()*.9;o.p=rand()*6}else{o.ox=Math.max(-.7,Math.min(.7,last+(rand()<.5?-1:1)*(.45+rand()*.55)));last=o.ox}
+  obs.push(o);i+=(diff===2?55:45)+(rand()*25|0)}}
+ const ob=new Map(obs.map(o=>[o.i,o]));
  let d=0,v=0,x=0,time=0,count=3,state='ready',pen=0,stun=0,ft=0,touch=0,steer=0,buddy=null,bfin=null,sent=0,nrec=false;
- const HOR=250;
+ const HOR=250,oxAt=o=>o.mv?o.b+o.a*Math.sin(o.f*time+o.p):o.ox;
  return{down(p){touch=p.x<240?-1:1},move(p){if(touch)touch=p.x<240?-1:1},up(){touch=0},
  msg(m){if(m.t==='sl')buddy=m;if(m.t==='fin')bfin=m.time},
  draw(dt){
   const want=keys.ArrowLeft?-1:keys.ArrowRight?1:touch;steer+=(want-steer)*Math.min(1,dt*9);
   if(state==='ready'){count-=dt;if(count<=0){state='run';beep(900,.3)}}
   if(state==='run'){time+=dt;const c=track[d|0];
-   if(stun>0)stun-=dt;else{v+=((keys.ArrowDown?18:42)-v)*Math.min(1,dt*.6);d+=v*dt;
+   if(stun>0)stun-=dt;else{const d0=d;v+=((keys.ArrowDown?18:42)-v)*Math.min(1,dt*.6);d+=v*dt;
     x+=(steer*1.5*Math.min(1,v/12)-c*1.25*(v/42)**2)*dt;
-    if(Math.abs(x)>1){pen+=3;stun=1.6;ft=1.6;v=0;x=0;beep(100,.5,'sawtooth')}}
-   if(d>=N){state='done';send('fin',{time:time+pen});if(!net.on)nrec=record('sled',Math.round((time+pen)*10)/10);fanfare()}}
+    if(Math.abs(x)>1){pen+=3;stun=1.6;ft=1.6;v=0;x=0;beep(100,.5,'sawtooth')}
+    else for(const o of obs)if(!o.hit&&o.i>=d0-.5&&o.i<=d+.5&&Math.abs(x-oxAt(o))<.3){o.hit=true;pen+=3;stun=1.6;ft=1.6;v=0;x=0;beep(100,.5,'sawtooth');break}}
+   if(d>=N){state='done';send('fin',{time:time+pen});if(!net.on)nrec=record('sled'+diff,Math.round((time+pen)*10)/10);fanfare()}}
   if(net.on&&(sent-=dt)<=0){sent=.07;send('sl',{d,x})}
   g.save();g.translate(240,600);g.rotate(-steer*.07);g.translate(-240,-600);
   g.fillStyle='#8fd0f2';g.fillRect(-60,-60,600,HOR+100);poly([[-60,HOR+30],[60,130],[170,HOR],[300,110],[540,HOR+30]],'#7189a8');g.fillStyle='#e3eef8';g.fillRect(-60,HOR+25,600,560);
@@ -564,6 +587,12 @@ function sledScene(seed=1){const rand=rng(seed),N=1100,track=[];
   for(let i=pts.length-2;i>=0;i--){const a=pts[i],b=pts[i+1],stripe=(a.i>>2)%2;
    poly([[a.x-a.w,a.y],[a.x+a.w,a.y],[b.x+b.w,b.y],[b.x-b.w,b.y]],stripe?'#fbfdff':'#eef5fc');
    for(const side of[-1,1])poly([[a.x+side*a.w,a.y],[a.x+side*a.w*1.1,a.y],[b.x+side*b.w*1.1,b.y],[b.x+side*b.w,b.y]],stripe?'#e8413c':'#2f7fb5');
+   {const o=ob.get(a.i);if(o&&!o.hit){const ox=oxAt(o);g.save();g.translate(a.x+ox*235*a.s,a.y);g.scale(a.s*4.2,a.s*4.2);
+     g.beginPath();g.ellipse(0,0,20,4,0,0,7);g.fillStyle='rgba(0,0,0,.15)';g.fill();
+     if(o.mv)skier(0,0,o.i%2?'#2f7fb5':'#8e44ad');
+     else if(o.i%2){g.beginPath();g.ellipse(0,-9,17,11,0,0,7);g.fillStyle='#7b8794';g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();g.beginPath();g.ellipse(0,-14,11,6,0,0,7);g.fillStyle='#fff';g.fill()}
+     else{circ(0,-9,11,'#fff',INK,2);circ(0,-26,8,'#fff',INK,2);circ(-3,-28,1.4,INK);circ(3,-28,1.4,INK);poly([[0,-25],[10,-23],[0,-22]],'#ff8a2b');rr(-6,-38,12,6,2,INK)}
+     g.restore()}}
    if(a.i%9===0){tree(a.x-a.w*1.55,a.y,3*a.s);tree(a.x+a.w*1.55,a.y,3*a.s)}
    if(a.i<=N&&b.i>N){g.fillStyle='#14304a';g.fillRect(a.x-a.w,a.y-90*a.s,7*a.s+2,90*a.s);g.fillRect(a.x+a.w,a.y-90*a.s,7*a.s+2,90*a.s);text('ZIEL',a.x,a.y-90*a.s,Math.max(10,50*a.s),'#e8413c','center','#fff')}
    if(net.on&&buddy&&(buddy.d|0)===a.i&&buddy.d>d+1){const bx=a.x+buddy.x*235*a.s;kid(other(save.who),bx,a.y,1.5*a.s,0);rr(bx-30*a.s*2,a.y-18*a.s,120*a.s,22*a.s,6*a.s,'#8a5433',INK,1.5)}}
@@ -576,11 +605,11 @@ function sledScene(seed=1){const rand=rng(seed),N=1100,track=[];
   line(-66,-150,-78,-78,'#7a4a2b',4);line(66,-150,78,-78,'#7a4a2b',4);g.restore();
   if(Math.abs(x)>.7&&state==='run')text('Achtung Rand!',240,200,24,'#e8413c','center','#fff');
   const ahead=track[base+28]||0;if(Math.abs(ahead)>.15){rr(200,95,80,50,10,'#ffd23f',INK,3);text(ahead>0?'➜':'⬅',240,121,34,INK)}
-  topbar('Schlitteln','⏱ '+(time+pen).toFixed(1)+' s');rr(10,60,460*Math.min(1,d/N),7,3,'#e8413c');
+  topbar('Schlitteln · '+['Leicht','Mittel','Schwer'][diff],'⏱ '+(time+pen).toFixed(1)+' s');rr(10,60,460*Math.min(1,d/N),7,3,'#e8413c');
   if(net.on&&buddy&&state!=='done')text(WHO[other(save.who)].name+(buddy.d>d?' ist vorne':' ist hinten'),240,80,15,'#14304a','center','#fff');
   if(stun>0)text('Gestürzt! +3 s',240,300,34,'#e8413c','center','#fff');
-  if(state==='ready'){text(String(Math.ceil(count)),240,370,90,'#e8413c','center','#fff');text('Links / rechts halten = in die Kurve lehnen',240,440,17,'#14304a','center','#fff')}
-  if(state==='done'){const me=time+pen,o=WHO[other(save.who)].name;panel(!net.on?'Im Ziel!':bfin===null?'Im Ziel!':me<=bfin?'Du gewinnst!':o+' gewinnt!',net.on?['Du: '+me.toFixed(1)+' s',o+': '+(bfin===null?'fährt noch…':bfin.toFixed(1)+' s')]:[me.toFixed(1)+' Sekunden','Strafzeit '+pen+' s',nrec?'★ Neuer Rekord! ★':'Rekord '+save.best[bkey('sled')].toFixed(1)+' s'],[['Nochmal',()=>launch('sled')],['Karte',toMap]])}},
+  if(state==='ready'){text(String(Math.ceil(count)),240,370,90,'#e8413c','center','#fff');text('Links / rechts halten = in die Kurve lehnen',240,440,17,'#14304a','center','#fff');if(diff)text('Weiche den Hindernissen aus!',240,470,19,'#c0271f','center','#fff')}
+  if(state==='done'){const me=time+pen,o=WHO[other(save.who)].name;panel(!net.on?'Im Ziel!':bfin===null?'Im Ziel!':me<=bfin?'Du gewinnst!':o+' gewinnt!',net.on?['Du: '+me.toFixed(1)+' s',o+': '+(bfin===null?'fährt noch…':bfin.toFixed(1)+' s')]:[me.toFixed(1)+' Sekunden','Strafzeit '+pen+' s',nrec?'★ Neuer Rekord! ★':'Rekord '+save.best[bkey('sled'+diff)].toFixed(1)+' s'],[['Nochmal',()=>launch('sled',{diff})],['Karte',toMap]])}},
  _state:()=>({d,x,v,state,c:track[d|0],ahead:track[(d|0)+6]||0,pen,time})}}
 
 /* ---------- 8. the steep drag lift ---------- */
@@ -628,30 +657,34 @@ function liftScene(seed=1){const rand=rng(seed),LEN=4600,PY=500,LIVES=3;const ph
  _state:()=>({d,x,vx,c:center(d+40),f:drift(d+25),state,falls})}}
 
 /* ---------- 9. acro jump (Big Air) ---------- */
-function acroScene(){const JUMPS=3,GY=560;let phase='ready',turnHost=true,tot={h:0,g:0},jump={h:0,g:0},sp=0,t=0,air=0,dur=2,tr=null,next=null,done=[],grab=0,grabbing=false,pts=0,res='',hold=false,press=null,sent=0,rec=false;
+function acroScene(){const JUMPS=3,GY=560,ZONE=.85,KICK=.8;let phase='ready',turnHost=true,tot={h:0,g:0},jump={h:0,g:0},sp=0,ps=0,P=0,fell=false,rel='',wasHold=false,t=0,air=0,dur=2,tr=null,next=null,done=[],grab=0,grabbing=false,pts=0,res='',hold=false,press=null,sent=0,rec=false;
  const me=()=>net.on?meKey():'h',who=()=>!net.on||turnHost===net.host?save.who:other(save.who);
  const mine=()=>!net.on||turnHost===net.host;
  const TR={ArrowUp:['Rückwärtssalto',120,.66,'flip',-1],ArrowDown:['Vorwärtssalto',120,.66,'flip',1],ArrowLeft:['360er links',90,.52,'spin',-1],ArrowRight:['360er rechts',90,.52,'spin',1]};
- const snap=()=>send('ac',{phase,turnHost,tot,jump,sp,tm:t,air,dur,tr,done,grabbing,pts,res});
- function trick(k){if(!TR[k]||phase!=='air'||!mine())return;if(tr)next=k;else{tr={k,t:0};beep(700,.06)}}
- function land(){const ok=!tr&&!grabbing;phase='result';t=0;beep(ok?600:100,.3,ok?'triangle':'sawtooth');
+ const snap=()=>send('ac',{phase,turnHost,tot,jump,sp,ps,P,fell,rel,tm:t,air,dur,tr,done,grabbing,pts,res});
+ function trick(k){if(!TR[k]||phase!=='air'||fell||!mine())return;if(tr)next=k;else{tr={k,t:0};beep(700,.06)}}
+ function land(){const ok=!fell&&!tr&&!grabbing;phase='result';t=0;beep(ok?600:100,.3,ok?'triangle':'sawtooth');
   const variety=new Set(done).size,base=done.reduce((a,k)=>a+TR[k][1],0)+Math.round(grab*80);
-  pts=ok?Math.round(40+base*(1+.2*Math.max(0,variety-1))+(done.length?20*done.length:0)):0;
-  res=!ok?(tr?'Sturz! Drehung nicht fertig':'Sturz! Ski noch in der Hand'):done.length?'Gestanden!':'Sauber, aber ohne Trick';
+  pts=ok?Math.round(40+base*(1+.2*Math.max(0,variety-1))+(done.length?20*done.length:0)+P*60):0;
+  res=!ok?(fell?'Sturz! Zu spät losgelassen':tr?'Sturz! Drehung nicht fertig':'Sturz! Ski noch in der Hand'):done.length?'Gestanden!':'Sauber, aber ohne Trick';
   const k=turnHost?'h':'g';tot[k]+=pts;jump[k]++}
  function advance(){const over=net.on?jump.h>=JUMPS&&jump.g>=JUMPS:jump.h>=JUMPS;
   if(over){phase='over';fanfare();if(!net.on)rec=record('acro',tot.h,true)}
-  else{if(net.on)turnHost=!turnHost;phase='ready';sp=0;t=0;tr=next=null;done=[];grab=0;grabbing=false;pts=0;res=''}
+  else{if(net.on)turnHost=!turnHost;phase='ready';sp=0;ps=0;P=0;fell=false;rel='';t=0;tr=next=null;done=[];grab=0;grabbing=false;pts=0;res=''}
   if(net.on)snap()}
  return{
- down(p){if(!mine())return;press={x:p.x,y:p.y,t:0,used:false};hold=true;if(phase==='ready'){phase='run';t=0}},
+ down(p){if(!mine())return;press={x:p.x,y:p.y,t:0,used:false};hold=true;if(phase==='ready'){phase='run';t=0;ps=0;sp=0;wasHold=true}},
  move(p){if(!press||press.used||phase!=='air')return;const dx=p.x-press.x,dy=p.y-press.y;if(Math.hypot(dx,dy)>30){press.used=true;trick(swipeDir(dx,dy))}},
  up(){hold=false;press=null},
- key(k){if(!mine())return;if(k===' '&&phase==='ready'){phase='run';t=0}else trick(k)},
- msg(m){if(m.t!=='ac')return;const was=phase;({phase,turnHost,tot,jump,sp,air,dur,tr,done,grabbing,pts,res}=m);t=m.tm;if(phase==='over'&&was!=='over')fanfare()},
+ key(k){if(!mine())return;if(k===' '&&phase==='ready'){phase='run';t=0;ps=0;sp=0;wasHold=true}else trick(k)},
+ msg(m){if(m.t!=='ac')return;const was=phase;({phase,turnHost,tot,jump,sp,ps,P,fell,rel,air,dur,tr,done,grabbing,pts,res}=m);t=m.tm;if(phase==='over'&&was!=='over')fanfare()},
  draw(dt){const holding=hold||keys[' '];if(press)press.t+=dt;
   if(mine()){
-   if(phase==='run'){t+=dt;sp=Math.max(0,Math.min(1,sp+(holding?.55:-.15)*dt));if(t>=2.4){phase='air';air=0;dur=1.5+sp*1.3;t=0;press=null;beep(900,.15)}}
+   if(phase==='run'){t+=dt;
+    const go=(q,msg)=>{P=sp*q;rel=msg;phase='air';air=0;dur=1.3+1.5*P;t=0;press=null;beep(900,.15)};
+    if(wasHold&&!holding&&ps>=ZONE)go(1,'Perfekt!');
+    else{wasHold=holding;if(holding)sp=Math.min(1,sp+.6*dt);ps+=(.42+.18*sp)*dt;
+     if(ps>=1){ps=1;if(holding){P=0;fell=true;rel='Zu spät!';phase='air';air=0;dur=1;t=0;press=null;beep(150,.3,'sawtooth')}else go(.3,'Zu früh losgelassen')}}}
    else if(phase==='air'){air+=dt;
     grabbing=!tr&&(keys[' ']||(!!press&&!press.used&&press.t>.22));if(grabbing)grab+=dt;
     if(tr){tr.t+=dt;if(tr.t>=TR[tr.k][2]){done.push(tr.k);tr=null;beep(1100,.08,'triangle');if(next){tr={k:next,t:0};next=null}}}
@@ -662,11 +695,13 @@ function acroScene(){const JUMPS=3,GY=560;let phase='ready',turnHost=true,tot={h
   poly([[-20,GY],[110,300],[230,460],[350,330],[500,GY]],'#8aa3c0');
   g.fillStyle='#f4f9ff';g.fillRect(0,GY,W,H-GY);
   let px=60,py=GY,rot=0,sx=1;
-  if(phase==='ready'||phase==='run'){const f=phase==='run'?Math.min(1,t/2.4):0;
+  const ramp=q=>q<KICK?{x:25+225*(q/KICK),y:305+235*(q/KICK),r:.8}:{x:250+75*((q-KICK)/(1-KICK)),y:540-33*((q-KICK)/(1-KICK)),r:-.4};
+  if(phase==='ready'||phase==='run'){
    poly([[-10,300],[20,300],[250,540],[330,505],[330,GY],[-10,GY]],'#fff','#9fc0de',3);
-   const path=[[25,305],[250,540],[325,507]];if(f<.72){const u=(f/.72)**1.6;px=25+225*u;py=305+235*u;rot=.8}else{const u=(f-.72)/.28;px=250+75*u;py=540-33*u;rot=-.4}}
+   const za=ramp(ZONE),zb=ramp(1);line(za.x,za.y+4,zb.x,zb.y+4,'#54a867',9);text('LOS!',(za.x+zb.x)/2-6,za.y-30,20,'#1d7a3e','center','#fff');
+   const r=ramp(phase==='ready'?0:ps);px=r.x;py=r.y;rot=r.r}
   else{poly([[-10,500],[90,460],[90,GY],[-10,GY]],'#fff','#9fc0de',3);poly([[240,GY],[480,GY],[480,GY+60],[300,GY+20]],'#e3eef8');
-   const u=phase==='air'?air/dur:1,h=(150+sp*170);px=95+300*u;py=470+(GY-470)*u-4*h*u*(1-u);
+   const u=phase==='air'?air/dur:1,h=fell?0:70+260*P;px=95+300*u;py=470+(GY-470)*u-4*h*u*(1-u);if(fell)rot=u*7;
    if(tr){const d=TR[tr.k],a=Math.PI*2*(tr.t/d[2]);if(d[3]==='flip')rot=a*d[4];else sx=Math.cos(a)}
    if(phase==='result'){px=395;py=GY;if(!pts){rot=1.6;sx=1}}}
   tree(425,GY+6,1.6);tree(462,GY+30,2);
@@ -677,11 +712,12 @@ function acroScene(){const JUMPS=3,GY=560;let phase='ready',turnHost=true,tot={h
   if(net.on){text(WHO[net.host?save.who:other(save.who)].name+': '+tot.h,20,75,19,'#14304a','left','#fff');text(WHO[net.host?other(save.who):save.who].name+': '+tot.g,460,75,19,'#14304a','right','#fff')}
   else text('Punkte: '+tot.h,240,75,22,'#14304a','center','#fff');
   if(net.on&&!mine()&&phase!=='over')text(WHO[who()].name+' springt, du schaust zu',240,105,17,'#c0271f','center','#fff');
-  if(phase==='run'){rr(120,120,240,22,11,'rgba(0,0,0,.25)');rr(120,120,Math.max(22,240*sp),22,11,'#e8413c');text('Tempo: gedrückt halten!',240,165,19,'#14304a','center','#fff')}
-  if(phase==='ready'&&mine()){text('Halten = Anlauf',240,160,30,'#e8413c','center','#fff');['In der Luft:','wischen ↑ ↓ = Salto','wischen ← → = Drehung','Finger still halten = Grab','Vor der Landung fertig sein!'].forEach((s,i)=>text(s,240,205+i*27,18,'#14304a','center','#fff'))}
+  if(phase==='run'){rr(120,100,240,22,11,'rgba(0,0,0,.25)');rr(120,100,Math.max(22,240*sp),22,11,'#e8413c');text('Tempo',240,111,15,'#fff');text(ps>=ZONE?'JETZT LOSLASSEN!':!holding?'Zu früh losgelassen: weniger Höhe':'Ducken = Tempo holen …',240,150,ps>=ZONE?32:19,ps>=ZONE?'#e8413c':'#14304a','center','#fff')}
+  if(phase==='ready'&&mine()){text('Halten = ducken',240,140,30,'#e8413c','center','#fff');['Ducken gibt Tempo: mehr Tempo = höherer Sprung','In der grünen Zone loslassen = Absprung!','Zu früh: weniger Höhe. Zu spät: Sturz!','In der Luft: wischen ↑ ↓ = Salto, ← → = Drehung','Finger still halten = Grab'].forEach((s,i)=>text(s,240,185+i*27,16,'#14304a','center','#fff'))}
   if(phase==='air'){const left=Math.max(0,1-air/dur);rr(120,120,240,16,8,'rgba(0,0,0,.25)');rr(120,120,Math.max(16,240*left),16,8,left<.3?'#e8413c':'#54a867');text('Zeit bis zur Landung',240,152,14,'#14304a','center','#fff');
+   text(rel,240,215,24,rel==='Perfekt!'?'#1d7a3e':'#c0271f','center','#fff');if(!fell)text('Sprunghöhe '+Math.round(P*100)+'%',240,242,16,'#14304a','center','#fff');
    const now=tr?TR[tr.k][0]:grabbing?'Grab!':'';if(now)text(now,240,185,28,'#ffd23f','center',INK)}
-  if(phase==='air'||phase==='result')done.forEach((k,i)=>text(TR[k][0],14,205+i*24,16,'#14304a','left','#fff'));
+  if(phase==='air'||phase==='result')done.forEach((k,i)=>text(TR[k][0],14,265+i*24,16,'#14304a','left','#fff'));
   if(phase==='result'){text(res,240,160,24,pts?'#1d7a3e':'#c0271f','center','#fff');text('+'+pts,240,210,54,'#ffd23f','center',INK)}
   if(phase==='over'){const a=net.host?tot.h:tot.g,b=net.host?tot.g:tot.h,o=WHO[other(save.who)].name;panel(!net.on?'Fertig!':a===b?'Unentschieden!':a>b?'Du gewinnst!':o+' gewinnt!',net.on?['Du: '+a,o+': '+b]:[tot.h+' Punkte','aus '+JUMPS+' Sprüngen',rec?'★ Neuer Rekord! ★':'Rekord '+save.best[bkey('acro')]],[['Nochmal',()=>launch('acro')],['Karte',toMap]])}},
  _state:()=>({phase,air,dur,tot,jump,done,turnHost,tr})}}
