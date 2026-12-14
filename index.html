@@ -617,10 +617,15 @@ function sledScene(seed=1,diff=0){const rand=rng(seed),N=1100,track=[];
 
 /* ---------- 11. ice skating on the Heidsee ---------- */
 function iceScene(seed=1){const L=250,VMAX=16,HOR=250,GYb=690;
- let d=0,v=0,time=0,count=3,state='ready',last=0,lean=0,stride=0,spin=0,spinA=0,nsp=0,pts=0,pop=0,popT='',sx=0,moved=false,lastTap=-9,bfin=null,nrec=false,hint=0;
+ let d=0,v=0,time=0,count=3,state='ready',last=0,lean=0,stride=0,spin=0,spinA=0,nsp=0,pts=0,pop=0,popT='',sx=0,moved=false,lastTap=-9,bfin=null,nrec=false,hint=0,lastT=0,prevIv=0,streak=0,off=0;
  const score=()=>Math.max(0,Math.round((70-time)*15))+pts;
- function push(dir){if(state!=='go'||spin>0)return;const alt=dir!==last;v=Math.min(VMAX,v+(alt?1.9:.7));last=dir;lean=dir;beep(alt?520:380,.04,'triangle')}
- function pirouette(){if(state!=='go'||spin>0)return;if(v<3){hint=1.2;return}const p=Math.round(30+40*v/VMAX);pts+=p;nsp++;spin=1;spinA=0;pop=1.3;popT='+'+p;beep(800,.12,'triangle');beep(1100,.12,'triangle',.1)}
+ function push(dir){if(state!=='go'||spin>0)return;const n=performance.now()/1000,iv=n-lastT;if(lastT&&iv<.12)return;
+  const alt=dir!==last,regular=!prevIv||(iv/prevIv>.72&&iv/prevIv<1.38);
+  if(!lastT||iv>1.6){v=Math.max(v,1.5);streak=0;prevIv=0}                 // first stroke / long pause: start again
+  else if(alt&&regular){streak++;const vt=Math.min(VMAX,3.6/iv);v+=Math.max(0,vt-v)*.35;prevIv=iv}  // steady rhythm: accelerate towards the cadence speed
+  else{v*=.55;streak=0;prevIv=iv;off=1;beep(160,.15,'sawtooth')}          // out of rhythm: speed drops
+  lastT=n;last=dir;lean=dir;if(streak)beep(380+Math.min(streak,12)*40,.04,'triangle')}
+ function pirouette(){if(state!=='go'||spin>0)return;if(v<3){hint=1.2;return}const p=Math.round(30+40*v/VMAX);pts+=p;nsp++;spin=1;spinA=0;lastT=0;prevIv=0;streak=0;pop=1.3;popT='+'+p;beep(800,.12,'triangle');beep(1100,.12,'triangle',.1)}
  return{
  down(p){sx=p.x;moved=false},
  move(p){if(Math.abs(p.x-sx)>30){push(p.x>sx?1:-1);sx=p.x;moved=true}},
@@ -631,9 +636,9 @@ function iceScene(seed=1){const L=250,VMAX=16,HOR=250,GYb=690;
   if(state==='ready'){count-=dt;if(count<=0){state='go';beep(900,.3)}}
   if(state==='go'){time+=dt;
    if(spin>0){spin-=dt;spinA+=dt*Math.PI*4/1;v*=Math.exp(-1.5*dt)}
-   v*=Math.exp(-.38*dt);d+=v*dt;stride+=dt*(2+v*.8);lean+=(0-lean)*Math.min(1,dt*5);
+   v*=Math.exp(-.5*dt);d+=v*dt;stride+=dt*(2+v*.8);lean+=(0-lean)*Math.min(1,dt*5);
    if(d>=L){d=L;state='done';const sc=score();send('fin',{score:sc});if(!net.on)nrec=record('ice',sc,true);fanfare()}}
-  if(pop>0)pop-=dt;if(hint>0)hint-=dt;
+  if(pop>0)pop-=dt;if(hint>0)hint-=dt;if(off>0)off-=dt;
   const sky=g.createLinearGradient(0,52,0,HOR);sky.addColorStop(0,'#5fb4ea');sky.addColorStop(1,'#d9f0fc');g.fillStyle=sky;g.fillRect(0,0,W,HOR+2);
   poly([[-20,HOR],[70,150],[150,HOR-40],[250,120],[330,HOR-30],[420,140],[500,HOR]],'#8aa3c0');poly([[190,HOR],[250,120],[310,HOR]],'#a9c3dd');
   g.fillStyle='#f4f9ff';g.fillRect(0,HOR,W,H-HOR);
@@ -654,9 +659,10 @@ function iceScene(seed=1){const L=250,VMAX=16,HOR=250,GYb=690;
   if(pop>0)text(popT+'!',240,400-(1.3-pop)*60,Math.round(48+10*pop),'#ffd23f','center',INK);
   topbar('Eislaufen','⏱ '+time.toFixed(1)+' s');rr(10,60,460*Math.min(1,d/L),7,3,'#e8413c');
   text('Tempo '+Math.round(v*3.6)+' km/h',10,86,15,'#14304a','left','#fff');text('Pirouetten '+nsp+' (+'+pts+')',470,86,15,'#14304a','right','#fff');
+  if(state==='go'){if(off>0)text('Aus dem Takt!',240,140,28,'#c0271f','center','#fff');else if(streak>=2)text('Im Takt ×'+streak,240,140,26,'#1d7a3e','center','#fff')}
   if(hint>0)text('Zu langsam für eine Pirouette!',240,310,22,'#c0271f','center','#fff');
   if(state==='ready'){text(String(Math.ceil(count)),240,330,90,'#e8413c','center','#fff');
-   ['Links – rechts – links – rechts wischen = Tempo','Doppeltippen = Pirouette','(Punkte, aber es kostet Zeit)'].forEach((s,i)=>text(s,240,420+i*28,i?16:18,'#14304a','center','#fff'))}
+   ['Gleichmässig links – rechts wischen = Tempo','Langsam schneller werden = beschleunigen','Unregelmässig = du wirst langsam','Doppeltippen = Pirouette (kostet Zeit)'].forEach((s,i)=>text(s,240,420+i*28,i?16:18,'#14304a','center','#fff'))}
   if(state==='done'){const sc2=score(),o=WHO[other(save.who)].name;panel(!net.on||bfin===null?'Im Ziel!':sc2>=bfin?'Du gewinnst!':o+' gewinnt!',net.on?['Du: '+sc2+' Punkte',o+': '+(bfin===null?'fährt noch…':bfin+' Punkte')]:[time.toFixed(1)+' Sekunden',nsp+' Pirouetten (+'+pts+')',sc2+' Punkte',nrec?'★ Neuer Rekord! ★':'Rekord '+save.best[bkey('ice')]+' P.'],[['Nochmal',()=>launch('ice')],['Karte',toMap]])}},
  _state:()=>({d,v,state,time,pts,nsp})}}
 
