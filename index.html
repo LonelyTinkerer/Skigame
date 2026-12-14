@@ -151,7 +151,7 @@ function finishJoin(){if(net.on)return;net.on=true;net.score={h:0,g:0};fanfare()
 function launch(game,args={}){if(!net.on)return startGame(game,args,Math.random()*1e9|0);
  if(!net.host)return send('req',{game,args});
  const seed=Math.random()*1e9|0;net.round++;send('start',{game,args,seed});startGame(game,args,seed)}
-function startGame(game,a,seed){go(game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='table'?tableScene(seed):game==='sled'?sledScene(seed):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
+function startGame(game,a,seed){go(game==='where'?whereScene(seed):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='table'?tableScene(seed):game==='sled'?sledScene(seed):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
 function toMap(){if(net.on)send('map');go(mapScene())}
 function rng(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function lobbyScene(note){let typed='',mode='menu';leave();
@@ -234,7 +234,7 @@ function mapScene(){let target=null,t=0,me=mapPos;
   // street & lifts
   car(196,616,44,24,'#f2b134');car(250,632,40,22,'#54a867');line(196,608,292,592,'#444',2);rr(236,601,16,12,4,'#e8413c',INK,1.5);
   PLACES.forEach(p=>{const y=p.y+36;rr(p.x-72,y,144,40,10,'#fff','#14304a',2.5);text(p.name,p.x,y+14,16,'#14304a');text(medal(p.id),p.x,y+30,11,'#c2571a');btns.push({x:p.x-72,y:p.y-32,w:144,h:108,fn:()=>to(p)})});
-  if(target){const dx=target.x-me.x,dy=target.y+30-me.y,d=Math.hypot(dx,dy),s=260*dt;if(d<=s){mapPos={x:target.x,y:target.y+30};const id=target.id;target=null;if(id==='maze'&&net.on){go(solevalMenu());return}launch(id);if(net.on&&!net.host)text('Startet…',240,360,26,'#14304a','center','#fff');return}me.x+=dx/d*s;me.y+=dy/d*s}
+  if(target){const dx=target.x-me.x,dy=target.y+30-me.y,d=Math.hypot(dx,dy),s=260*dt;if(d<=s){mapPos={x:target.x,y:target.y+30};const id=target.id;target=null;if(id==='maze'){go(solevalMenu());return}launch(id);if(net.on&&!net.host)text('Startet…',240,360,26,'#14304a','center','#fff');return}me.x+=dx/d*s;me.y+=dy/d*s}
   if(net.on&&net.pos){kid(other(save.who),net.pos.x+26,net.pos.y,.55,0)}kid(save.who,me.x,me.y,.55,target?t*14:0);
   rr(0,0,W,52,0,'#14304a');text('Lenzerheide – wohin?',200,27,21);button(net.on?'Stopp':'Spieler',390,8,82,36,()=>{leave();go(titleScene())},'#2f7fb5',16);
   text(net.on?'Zusammen! Tippt auf einen Ort':'Tippe auf einen Ort',240,704,16,'#14304a')}}}
@@ -340,9 +340,8 @@ function skiScene(seed=1){const LEN=7000,rand=rng(seed),rnd=(a,b)=>a+rand()*(b-a
 /* ---------- 4. Soleval underground maze ---------- */
 function solevalMenu(){return{draw(){g.fillStyle='#4a3b33';g.fillRect(0,0,W,H);topbar('Soleval');
   face('nora',150,160,1.5);face('louis',330,160,1.5);text('Was spielen wir?',240,260,28,'#ffd23f');
-  button('Zusammen zum Hallenbad',60,320,360,74,()=>launch('maze',{mode:'team'}),'#2f7fb5',24);
-  button('Verstecken: Ich verstecke mich',60,430,360,74,()=>launch('maze',{mode:'hide',hiderHost:net.host}),'#e8413c',24);
-  button('Verstecken: Ich suche',60,540,360,74,()=>launch('maze',{mode:'hide',hiderHost:!net.host}),'#54a867',24)}}}
+  const items=(net.on?[['Zusammen zum Hallenbad',()=>launch('maze',{mode:'team'}),'#2f7fb5'],['Verstecken: Ich verstecke mich',()=>launch('maze',{mode:'hide',hiderHost:net.host}),'#e8413c'],['Verstecken: Ich suche',()=>launch('maze',{mode:'hide',hiderHost:!net.host}),'#54a867']]:[['Weg zum Hallenbad',()=>launch('maze'),'#2f7fb5']]).concat([['Wo ist was? (Merkspiel)',()=>launch('where'),'#8e44ad']]);
+  items.forEach(([l,fn,col],i)=>button(l,60,310+i*96,360,70,fn,col,22))}}}
 function mazeScene(seed=1,mode='solo',args={}){const C=15,Rw=21,S=56,rand=rng(seed);const m=Array.from({length:Rw},()=>Array(C).fill(1));
  const st=[[1,1]];m[1][1]=0;
  while(st.length){const[cx,cy]=st[st.length-1];const n=[[2,0],[-2,0],[0,2],[0,-2]].map(([a,b])=>[cx+a,cy+b,a,b]).filter(([a,b])=>a>0&&b>0&&a<C&&b<Rw&&m[b][a]);
@@ -697,14 +696,24 @@ function splashScene(seed=1){const rand=rng(seed),N=TALK.length;
  function pick(o,remote){if(phase!=='ask'||(!remote&&!mine()))return;said={o,who:picker()};phase='answer';wait=0;beep(600,.08);if(net.on&&!remote)send('pk',{o,at:step})}
  function next(){if(phase!=='answer')return;if(said.o!==0){phase='lost';record('splash',step,true);beep(150,.3,'sawtooth')}else if(step===N-1){phase='won';wait=0;record('splash',N,true);fanfare()}else{step++;phase='ask';said=null}}
  function bubble(str,x,y,w,size,tail){const l=wrap(str,w-24,size),h=l.length*(size+4)+18;rr(x,y,w,h,14,'#fff',INK,2.5);poly([[tail-10,y+h-2],[tail+10,y+h-2],[tail,y+h+16]],'#fff',INK,2);g.fillStyle='#fff';g.fillRect(tail-9,y+h-4,18,3);l.forEach((s,i)=>text(s,x+w/2,y+11+size/2+i*(size+4),size,'#14304a'))}
- function parent(i,x,y){const mum=i===0;g.save();g.translate(x,y);
-  rr(-34,14,68,44,20,'#f0c4a0',INK,2.5);if(mum)rr(-27,32,54,26,8,'#c0392b',INK,2);
-  if(mum){circ(0,-42,15,'#6b3f22',INK,2);circ(0,-12,31,'#6b3f22',INK,2)}
-  circ(0,-6,27,'#f6cfa9',INK,2.5);
-  g.beginPath();g.arc(0,-8,28,Math.PI*1.02,Math.PI*1.98);g.quadraticCurveTo(0,mum?-24:-30,-28,-9);g.fillStyle=mum?'#6b3f22':'#4a3a2c';g.fill();
-  const happy=phase==='won';for(const s of[-1,1]){if(happy){circ(s*10,-7,3,INK)}else stroke([[s*10-5,-7],[s*10,-4],[s*10+5,-7]],INK,2.5);circ(s*17,4,4,'rgba(232,90,80,.35)')}
-  if(!mum)stroke([[-9,9],[0,7],[9,9]],'#4a3a2c',3);
-  g.beginPath();g.arc(0,happy?8:10,8,.15,Math.PI-.15);g.strokeStyle=INK;g.lineWidth=2.5;g.stroke();g.restore()}
+ function parent(i,x,y){const mum=i===0,happy=phase==='won',hair=mum?'#7a5236':'#5a3d28',skin=mum?'#f2c6a2':'#e9b68e';g.save();g.translate(x,y);
+  const ell=(x,y,a,b,c,r)=>{g.beginPath();g.ellipse(x,y,a,b,r||0,0,7);g.fillStyle=c;g.fill()};
+  rr(-10,10,20,22,6,skin,INK,2);rr(-35,24,70,40,20,skin,INK,2.5);if(mum){rr(-28,36,56,26,8,'#1f6f72',INK,2);stroke([[-22,36],[-15,25]],'#1f6f72',5);stroke([[22,36],[15,25]],'#1f6f72',5)}
+  if(mum){ // short windswept brown hair down to the chin
+   for(const[hx,hy,hr]of[[-20,-18,17],[0,-27,20],[20,-18,17],[-25,0,13],[25,0,13],[-23,12,9],[25,13,9]])circ(hx,hy,hr,hair,INK,4);
+   for(const[hx,hy,hr]of[[-20,-18,17],[0,-27,20],[20,-18,17],[-25,0,13],[25,0,13],[-23,12,9],[25,13,9]])circ(hx,hy,hr,hair)}
+  else{const curls=[[-24,-16],[-27,-4],[-18,-28],[-6,-34],[8,-34],[20,-28],[26,-16],[28,-3]];for(const[hx,hy]of curls)circ(hx,hy,11,hair,INK,4);for(const[hx,hy]of curls)circ(hx,hy,11,hair)}
+  g.beginPath();g.ellipse(0,-3,23,28,0,0,7);g.fillStyle=skin;g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();
+  if(mum){g.beginPath();g.moveTo(-25,-4);g.quadraticCurveTo(-26,-34,4,-34);g.quadraticCurveTo(28,-31,25,-4);g.quadraticCurveTo(14,-24,-2,-22);g.quadraticCurveTo(-16,-20,-25,-4);g.fillStyle=hair;g.fill();
+   stroke([[6,-34],[-8,-46],[-18,-44]],hair,4);stroke([[-12,-27],[-20,-10],[-17,2]],hair,3);stroke([[14,-28],[29,-36]],hair,3)}
+  else{ell(0,4,0,0,skin);for(const[hx,hy,hr]of[[-16,-27,8],[-5,-30,7],[7,-30,7],[17,-26,8],[-23,-18,6],[23,-18,6]])circ(hx,hy,hr,hair);
+   g.beginPath();g.moveTo(-22,4);g.quadraticCurveTo(-20,28,0,27);g.quadraticCurveTo(20,28,22,4);g.quadraticCurveTo(12,13,0,11);g.quadraticCurveTo(-12,13,-22,4);g.fillStyle='rgba(95,75,60,.55)';g.fill();
+   for(let k=0;k<22;k++)circ(-16+(k*13)%33,14+(k*7)%11,1,'#cfc6bd')}
+  for(const sx of[-1,1]){const ex=sx*10;if(happy){ell(ex,-5,3,3.5,'#3d5a73')}else stroke([[ex-5,-5],[ex,-2],[ex+5,-5]],INK,2.2);stroke([[ex-6,-12],[ex,-14],[ex+6,-12]],hair,2.5);circ(sx*15,6,4,'rgba(232,90,80,.3)')}
+  stroke([[0,-4],[-2,6],[2,7]],'rgba(130,70,40,.55)',2);
+  if(!mum){g.strokeStyle='#2b2b30';g.lineWidth=2.5;for(const sx of[-1,1]){g.beginPath();g.rect(sx*11-9,-11,18,12);g.stroke()}line(-2,-7,2,-7,'#2b2b30',2.5);line(-20,-8,-25,-6,'#2b2b30',2);line(20,-8,25,-6,'#2b2b30',2);stroke([[-8,12],[0,10],[8,12]],'#6a5244',3)}
+  g.beginPath();g.moveTo(-9,15);g.quadraticCurveTo(0,happy?27:21,9,15);if(happy||mum){g.closePath();g.fillStyle='#fff';g.fill()}g.strokeStyle='#8a3b32';g.lineWidth=2.2;g.stroke();
+  g.restore()}
  return{
  msg(m){if(m.t!=='pk')return;if(phase==='answer'&&m.at===step+1)next();if(m.at===step)pick(m.o,true)},
  key(k){if(phase==='ask'&&'123'.includes(k))pick(orders[step][+k-1]);else if(phase==='answer'&&(k===' '||k==='Enter'))next()},
@@ -717,7 +726,7 @@ function splashScene(seed=1){const rand=rng(seed),N=TALK.length;
   // massage jets
   for(const[i,x]of[[0,305],[1,400]]){rr(x-44,300,88,30,8,'#cfd8e0',INK,2);circ(x,315,7,'#7a8894');parent(i,x-up*(i?70:110),py+Math.sin(t*2+i)*3+up*(i?30:0))}
   g.fillStyle='rgba(57,169,220,.55)';g.fillRect(20,py+40,440,70);
-  if(phase!=='won')for(let i=0;i<46;i++){const x=265+(i*37)%180,y=425-((t*55+i*23)%75);circ(x+Math.sin(t*4+i)*4,y,2+i%4,'rgba(255,255,255,.75)')}
+  if(phase!=='won')for(let i=0;i<46;i++){const x=265+(i*37)%180,y=450-((t*55+i*23)%55);circ(x+Math.sin(t*4+i)*4,y,2+i%4,'rgba(255,255,255,.75)')}
   face('nora',70,430+Math.sin(t*2.3)*4,.85);face('louis',160,445+Math.sin(t*2.3+2)*4,.85);g.fillStyle='rgba(57,169,220,.8)';g.fillRect(25,462,190,30);
   const by=phase==='won'?360-Math.abs(Math.sin(t*3))*80:478+Math.sin(t*2)*3,bx=phase==='won'?240+Math.sin(t*1.5)*110:120;circ(bx,by,17,'#fff',INK,2.5);stroke([[bx-16,by],[bx,by-6],[bx+16,by]],'#e8413c',4);
   for(let i=0;i<14;i++)circ((i*71+Math.sin(t*.7+i)*20)%480,(t*18+i*53)%290+56,2,'#fff');
@@ -736,11 +745,66 @@ function splashScene(seed=1){const rand=rng(seed),N=TALK.length;
    if(phase==='won'&&wait>3)panel('Platsch!',['Mama und Papa spielen mit!',net.on?'Gemeinsam überredet':'Super argumentiert!'],[['Nochmal',()=>launch('splash')],['Karte',toMap]])}},
  _state:()=>({step,phase,who:picker(),order:orders[step]}),_pick:o=>pick(o),_next:next}}
 
+
+/* ---------- 11. Soleval memory: where was what? ---------- */
+const ROOMS=['Wohnung','Schrank 20','Schrank 30','Skischrank','Skischrank 2','Waschküche','Skiraum','Garage','E-Stock','Reception','Frühstücksladen'];
+const L=(a,b,c,d,col,w)=>line(a,b,c,d,col||INK,w||3);
+const THINGS=[ // [name, question, icon drawn inside about 60x50 around 0,0]
+ ['Staubsauger','Wo war der Staubsauger?',()=>{L(-4,-2,14,-24,'#555',4);L(14,-24,24,-20,'#555',5);rr(-28,-2,34,20,10,'#d7261e',INK,2);circ(-20,19,6,'#333');circ(0,19,6,'#333');stroke([[-4,0],[16,4],[18,20],[28,20]],'#333',3)}],
+ ['Schlitten','Wo war der Schlitten?',()=>{for(const y of[-12,-5])rr(-26,y,44,6,3,'#c98d55',INK,1.5);L(-20,0,-20,14);L(10,0,10,14);stroke([[-28,16],[18,16],[27,10],[27,0],[20,-3]],'#5a3820',4)}],
+ ['Handschuhe','Wo waren die Handschuhe?',()=>{for(const s of[-1,1]){g.save();g.translate(s*15,0);g.scale(s,1);rr(-10,-20,20,32,9,'#e8413c',INK,2);rr(5,-6,11,15,5,'#e8413c',INK,2);rr(-11,10,22,11,3,'#14304a',INK,1.5);g.restore()}}],
+ ['Skibrille','Wo war die Skibrille?',()=>{L(-30,-2,30,-2,'#14304a',7);rr(-23,-14,46,27,11,'#14304a',INK,2);rr(-18,-9,36,17,8,'#ff9f1c');L(-12,-5,-4,-5,'#fff',3);circ(0,9,4,'#14304a')}],
+ ['Schwimmbrille','Wo war die Schwimmbrille?',()=>{stroke([[-20,-2],[-30,-12],[0,-19],[30,-12],[20,-2]],'#1d6fb8',3);for(const x of[-13,13]){g.beginPath();g.ellipse(x,2,11,8,0,0,7);g.fillStyle='#7fe0f0';g.fill();g.strokeStyle='#1d6fb8';g.lineWidth=4;g.stroke()}L(-3,1,3,1,'#1d6fb8',3)}],
+ ['Ski','Wo waren die Ski?',()=>{for(const x of[-9,9]){stroke([[x,22],[x,-18],[x+4,-25]],INK,10);stroke([[x,22],[x,-18],[x+4,-25]],x<0?'#2f7fb5':'#e8413c',6);rr(x-6,0,12,8,2,'#333')}}],
+ ['Snowboard','Wo war das Snowboard?',()=>{g.save();g.rotate(.75);rr(-11,-30,22,60,11,'#8e44ad',INK,2);for(const y of[-12,8])rr(-13,y,26,7,3,'#333');circ(0,-21,4,'#ffd23f');circ(0,22,4,'#ffd23f');g.restore()}],
+ ['Helm','Wo war der Helm?',()=>{g.beginPath();g.arc(0,4,23,Math.PI,0);g.lineTo(23,12);g.lineTo(-23,12);g.closePath();g.fillStyle='#54a867';g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();for(const x of[-8,2,12])L(x,-13,x+3,-6,'#fff',3);stroke([[-20,12],[-10,23],[2,20]],INK,3)}],
+ ['Stöcke','Wo waren die Stöcke?',()=>{for(const s of[-1,1]){L(s*17,-22,-s*10,22,'#667',4);L(s*19,-25,s*13,-15,'#e8413c',7);g.beginPath();g.ellipse(-s*7,17,7,3,0,0,7);g.strokeStyle=INK;g.lineWidth=2;g.stroke()}}],
+ ['Skipass','Wo war der Skipass?',()=>{stroke([[-10,-16],[0,-26],[10,-16]],'#e8413c',3);rr(-24,-16,48,34,5,'#fff',INK,2);rr(-24,-16,48,11,4,'#2f7fb5');poly([[-18,13],[-8,0],[0,13]],'#7a8894');rr(4,0,16,3,1,'#333');rr(4,7,12,3,1,'#333')}],
+ ['Sonnencreme','Wo war die Sonnencreme?',()=>{rr(-7,-25,14,9,3,'#e8413c',INK,2);poly([[-10,-17],[10,-17],[16,23],[-16,23]],'#ffc21c',INK,2);circ(0,5,6,'#fff');for(let i=0;i<8;i++){const a=i*.785;L(Math.cos(a)*8,5+Math.sin(a)*8,Math.cos(a)*11,5+Math.sin(a)*11,'#fff',2)}}],
+ ['Badeanzug','Wo war der Badeanzug?',()=>{poly([[-17,-24],[-9,-24],[0,-10],[9,-24],[17,-24],[14,0],[20,12],[5,24],[-5,24],[-20,12],[-14,0]],'#e8418f',INK,2);L(-13,0,13,0,'#fff',4)}]];
+function thing(i,x,y,s){g.save();g.translate(x,y);g.scale(s,s);THINGS[i][2]();g.restore()}
+function whereScene(seed=1){const rand=rng(seed),LOOK=25,N=3;
+ const mix=a=>{for(let i=a.length-1;i>0;i--){const j=rand()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+ // every thing shown once; 12 things in 11 places, so one place holds two
+ const things=mix(THINGS.map((_,i)=>i)),rooms=mix(ROOMS.map((_,i)=>i)),at=[];things.forEach((k,i)=>at[k]=i<11?rooms[i]:rooms[(rand()*11)|0]);
+ const ask=mix(THINGS.map((_,i)=>i)).slice(0,N);
+ let phase='look',left=LOOK,q=0,score=0,chosen=-1,buddy=null,rec=false;
+ const cell=r=>({x:8+(r%3)*156,y:138+Math.floor(r/3)*132,w:152,h:126});
+ function start(){if(phase==='look'){phase='ask';beep(700,.1)}}
+ function answer(r){if(phase!=='ask')return;chosen=r;const ok=r===at[ask[q]];if(ok)score++;beep(ok?800:150,.2,ok?'triangle':'sawtooth');phase='shown'}
+ function next(){if(phase!=='shown')return;if(q<N-1){q++;phase='ask';chosen=-1}else{phase='end';rec=record('where',score,true);if(score===N)fanfare();if(net.on)send('wo',{sc:score})}}
+ return{
+ msg(m){if(m.t==='wo')buddy=m.sc},
+ key(k){if(k===' '||k==='Enter'){start();next()}},
+ draw(dt){if(phase==='look'){left-=dt;if(left<=0)start()}
+  g.fillStyle='#4a3b33';g.fillRect(0,0,W,H);
+  topbar('Wo ist was?',phase==='look'?'⏱ '+Math.ceil(left)+' s':phase==='end'?score+' / '+N:(q+1)+' / '+N);
+  rr(8,60,464,70,12,'#fff',INK,2.5);
+  if(phase==='look')text('Merk dir, wo alles liegt!',240,95,22,'#14304a');
+  else if(phase!=='end'){thing(ask[q],48,95,.95);text(THINGS[ask[q]][1],262,83,19,'#14304a');
+   text(phase==='ask'?'Tippe auf den Ort':chosen===at[ask[q]]?'Richtig!':'Falsch – es war hier: '+ROOMS[at[ask[q]]],262,112,15,phase==='ask'?'#c2571a':chosen===at[ask[q]]?'#2e8b47':'#d5231d')}
+  else text('Fertig!',240,95,26,'#14304a');
+  ROOMS.forEach((name,r)=>{const c=cell(r),right=phase==='shown'&&r===at[ask[q]],wrong=phase==='shown'&&r===chosen&&!right;
+   rr(c.x,c.y,c.w,c.h,10,right?'#c9f0d2':wrong?'#ffd0cc':'#f3e6d0',right?'#2e8b47':wrong?'#d5231d':'#8a6a4a',right||wrong?6:3);
+   text(name,c.x+c.w/2,c.y+16,name.length>13?13:15,'#14304a');
+   const here=THINGS.map((_,k)=>k).filter(k=>at[k]===r&&(phase==='look'||right||phase==='end'));
+   here.forEach((k,i)=>{const x=c.x+c.w/2+(here.length>1?(i?36:-36):0);thing(k,x,c.y+66,here.length>1?.9:1.25);text(THINGS[k][0],x,c.y+(here.length>1&&i?116:104),here.length>1?10:12,'#5a3820')});
+   if(!here.length)rr(c.x+c.w/2-20,c.y+34,40,78,4,'#b98a5e',INK,2),circ(c.x+c.w/2+10,c.y+75,3,'#ffd23f');
+   if(phase==='ask')btns.push({x:c.x,y:c.y,w:c.w,h:c.h,fn:()=>answer(r)})});
+  // stairs in the free corner
+  const s=cell(11);for(let i=0;i<5;i++)rr(s.x+28+i*16,s.y+90-i*14,96-i*16,14,2,'#8a7a6c',INK,1.5);
+  face(save.who,s.x+36,s.y+38,.6);
+  if(phase==='look')button('Bereit!',140,668,200,44,start,'#e8413c',22);
+  if(phase==='shown')button('Weiter',140,668,200,44,next,'#e8413c',22);
+  if(phase==='end'){const o=net.on?WHO[other(save.who)].name:'';
+   panel(score===N?'Alles richtig!':score+' von '+N,!net.on?[score===N?'Super Gedächtnis!':'Versuch es nochmal!',rec?'★ Neuer Rekord! ★':'']:['Du: '+score+' von '+N,o+': '+(buddy===null?'spielt noch …':buddy+' von '+N)],[['Neue Runde',()=>launch('where')],['Karte',toMap]])}},
+ _state:()=>({phase,q,score,at,ask,buddy}),_start:start,_answer:answer,_next:next}}
+
 /* ---------- loop ---------- */
 go(titleScene());let last=0;
 function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;btns=[];scene.draw(dt);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__t={splashScene,acroScene,liftScene,poolScene,tableScene,sledScene,net,launch,save,solevalMenu,go,titleScene,mapScene,parkScene,frogScene,skiScene,mazeScene,get scene(){return scene}};
+window.__t={whereScene,solevalMenu,splashScene,acroScene,liftScene,poolScene,tableScene,sledScene,net,launch,save,solevalMenu,go,titleScene,mapScene,parkScene,frogScene,skiScene,mazeScene,get scene(){return scene}};
 </script>
 </body>
 </html>
