@@ -151,7 +151,7 @@ function finishJoin(){if(net.on)return;net.on=true;net.score={h:0,g:0};fanfare()
 function launch(game,args={}){if(!net.on)return startGame(game,args,Math.random()*1e9|0);
  if(!net.host)return send('req',{game,args});
  const seed=Math.random()*1e9|0;net.round++;send('start',{game,args,seed});startGame(game,args,seed)}
-function startGame(game,a,seed){go(game==='where'?whereScene(seed):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='table'?tableScene(seed):game==='sled'?sledScene(seed):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
+function startGame(game,a,seed){go(game==='jagd'?jagdScene(a):game==='where'?whereScene(seed):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='table'?tableScene(seed):game==='sled'?sledScene(seed):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
 function toMap(){if(net.on)send('map');go(mapScene())}
 function rng(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function lobbyScene(note){let typed='',mode='menu';leave();
@@ -338,10 +338,32 @@ function skiScene(seed=1){const LEN=7000,rand=rng(seed),rnd=(a,b)=>a+rand()*(b-a
  _state:()=>({x,d,state,gates})}}
 
 /* ---------- 4. Soleval underground maze ---------- */
-function solevalMenu(){return{draw(){g.fillStyle='#4a3b33';g.fillRect(0,0,W,H);topbar('Soleval');
-  face('nora',150,160,1.5);face('louis',330,160,1.5);text('Was spielen wir?',240,260,28,'#ffd23f');
-  const items=(net.on?[['Zusammen zum Hallenbad',()=>launch('maze',{mode:'team'}),'#2f7fb5'],['Verstecken: Ich verstecke mich',()=>launch('maze',{mode:'hide',hiderHost:net.host}),'#e8413c'],['Verstecken: Ich suche',()=>launch('maze',{mode:'hide',hiderHost:!net.host}),'#54a867']]:[['Weg zum Hallenbad',()=>launch('maze'),'#2f7fb5']]).concat([['Wo ist was? (Merkspiel)',()=>launch('where'),'#8e44ad']]);
-  items.forEach(([l,fn,col],i)=>button(l,60,310+i*96,360,70,fn,col,22))}}}
+function solevalMenu(){let t=0;
+ const stars=Array.from({length:40},(_,i)=>[(i*137)%480,56+(i*89)%660,1+(i%3)*.6]);
+ function card(n,title,col,y,icon,lines,tap){
+  rr(16,y+6,448,166,18,'rgba(0,0,0,.35)');rr(16,y,448,166,18,'#fff7ea');
+  g.save();g.beginPath();g.roundRect(16,y,448,166,18);g.clip();g.fillStyle=col;g.fillRect(16,y,448,46);g.restore();
+  rr(16,y,448,166,18,null,col,4);
+  text('Spiel '+n+':',32,y+24,22,'#ffd23f','left',INK);text(title,128,y+24,22,'#fff','left',INK);
+  rr(30,y+58,96,94,14,'#dcebf5',col,3);icon(78,y+105);
+  lines.forEach((l,i)=>text(l,142,y+66+i*22,16,'#14304a','left'));
+  if(tap){btns.push({x:16,y,w:448,h:166,fn:tap});button('Los geht’s ▶',290,y+112,160,42,tap,col,19)}}
+ const pool=(x,y)=>{rr(x-40,y-4,80,42,10,'#39a9dc','#fff',3);for(let i=0;i<2;i++)for(let k=-30;k<30;k+=20)line(x+k,y+10+i*14+Math.sin(t*3+k)*2,x+k+10,y+10+i*14-Math.sin(t*3+k)*2,'#fff',3);
+  rr(x-28,y-36,56,26,6,'#ff7aa8',INK,2);line(x-24,y-27,x+24,y-27,'#fff',4)};
+ const chase=(x,y)=>{rr(x-34,y-40,68,80,6,'#ffd23f','#e8413c',4);rr(x-24,y-24,48,64,2,'#cdd7e1',INK,2);line(x,y-24,x,y+40,INK,2);text('LIFT',x,y-32,13,'#14304a');
+  kid(other(save.who),x+Math.sin(t*2)*10,y+40,.43,t*12)};
+ const memory=(x,y)=>{for(const[dx,dy,sym,c]of[[-20,-20,'?','#8e44ad'],[20,-20,'★','#e8a13c'],[-20,20,'⛷','#2f7fb5'],[20,20,'?','#8e44ad']]){rr(x+dx-17,y+dy-17,34,34,7,c,'#fff',2);text(sym,x+dx,y+dy+1,20)}};
+ return{draw(dt){t+=dt||0;
+  const sky=g.createLinearGradient(0,52,0,H);sky.addColorStop(0,'#14304a');sky.addColorStop(1,'#2d5a7c');g.fillStyle=sky;g.fillRect(0,0,W,H);
+  stars.forEach(([x,y,r],i)=>circ(x,y+Math.sin(t+i)*2,r,'rgba(255,255,255,.55)'));
+  topbar('Soleval');
+  face('nora',62,106,.8);face('louis',418,106,.8);text('Drei Spiele',240,93,30,'#ffd23f','center',INK);text('Such dir eins aus!',240,128,18,'#fff');
+  card(1,net.on?'Zusammen ins Bad':'Weg zum Hallenbad','#2f7fb5',156,pool,net.on?['Findet gemeinsam den Weg','durch den Keller.']:['Finde den Weg durch','den dunklen Keller.'],()=>launch('maze',net.on?{mode:'team'}:{}));
+  card(2,'Verfolgungsjagd','#e8413c',334,chase,net.on?['Einer läuft, einer verfolgt.','Wer bist du?']:['Fang '+WHO[other(save.who)].name+' in den Häusern!','Wie schnell soll es sein?']);
+  if(net.on){button('Ich laufe weg',140,446,154,44,()=>launch('jagd',{runnerHost:net.host}),'#e8413c',17);button('Ich verfolge',300,446,152,44,()=>launch('jagd',{runnerHost:!net.host}),'#54a867',17)}
+  else[['gemütlich',.95,'#54a867'],['normal',.7,'#e8a13c'],['schnell',.48,'#e8413c']].forEach(([l,every,col],i)=>button(l,140+i*105,446,100,44,()=>launch('jagd',{every}),col,17));
+  card(3,'Wo ist was?','#8e44ad',512,memory,['Merkspiel: Schau genau hin','und erinnere dich.'],()=>launch('where'));
+ }}}
 function mazeScene(seed=1,mode='solo',args={}){const C=15,Rw=21,S=56,rand=rng(seed);const m=Array.from({length:Rw},()=>Array(C).fill(1));
  const st=[[1,1]];m[1][1]=0;
  while(st.length){const[cx,cy]=st[st.length-1];const n=[[2,0],[-2,0],[0,2],[0,-2]].map(([a,b])=>[cx+a,cy+b,a,b]).filter(([a,b])=>a>0&&b>0&&a<C&&b<Rw&&m[b][a]);
@@ -800,11 +822,163 @@ function whereScene(seed=1){const rand=rng(seed),LOOK=25,N=3;
    panel(score===N?'Alles richtig!':score+' von '+N,!net.on?[score===N?'Super Gedächtnis!':'Versuch es nochmal!',rec?'★ Neuer Rekord! ★':'']:['Du: '+score+' von '+N,o+': '+(buddy===null?'spielt noch …':buddy+' von '+N)],[['Neue Runde',()=>launch('where')],['Karte',toMap]])}},
  _state:()=>({phase,q,score,at,ask,buddy}),_start:start,_answer:answer,_next:next}}
 
+/* ---------- 4b. Soleval chase: one runs, one follows, in still 3D pictures ---------- */
+const jagdScene=(()=>{
+const HOUSE={tav:{n:'Tavanera',off:0,lv:[-2,3],wall:[226,160,135]},
+ val:{n:'Valatscha',off:3,lv:[3,5],wall:[238,208,130]},
+ mie:{n:'Miez',off:4,lv:[3,5],wall:[176,208,142]},
+ cur:{n:'Curtschin',off:4,lv:[5,8],wall:[192,170,218]}};
+const levels={};
+function cell(L,x,y,h){(levels[L]??={})[x+','+y]=h}
+function path(h,pts,L){for(let i=1;i<pts.length;i++){let[x,y]=pts[i-1];const[a,b]=pts[i];cell(L,x,y,h);while(x!==a||y!==b){x+=Math.sign(a-x);y+=Math.sign(b-y);cell(L,x,y,h)}}}
+const SHAPE={tav:[[[0,0],[1,0],[1,1],[2,1],[2,14]]],val:[[[10,5],[10,13]]],
+ mie:[[[10,14],[10,18],[11,18],[11,19],[12,19],[12,20]]],
+ cur:[[[16,0],[17,0],[17,1],[18,1],[18,14],[19,14],[19,15],[20,15]]]};
+for(const h in SHAPE)for(let L=HOUSE[h].lv[0];L<=HOUSE[h].lv[1];L++)SHAPE[h].forEach(p=>path(h,p,L));
+for(const L of[-2,-1])for(let x=1;x<=3;x++)for(let y=3;y<=12;y++)if(!(x!==2&&(y===5||y===10)))cell(L,x,y,'gar');
+for(let x=3;x<=9;x++)cell(3,x,10,'way');
+for(let x=11;x<=17;x++)cell(5,x,10,'way');
+for(let y=15;y<=18;y++)cell(-2,2,y,'way');
+cell(-2,2,19,'pool');
+const LIFT={tav:[2,7],val:[10,8],mie:[10,16],cur:[18,5]};
+const PLACE={'0,2,13':'SKIRAUM','5,10,11':'KIOSK','5,18,3':'RÉCEPTION','-2,2,19':'HALLENBAD'};
+
+const DIR=[[0,-1],[1,0],[0,1],[-1,0]],KEYS={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'};
+const SEEK={L:-1,x:2,y:12,d:0},RUN={L:-1,x:2,y:8,d:0},HEAD=8,LIMIT=150,STEP=.26,RIDE=1.4;
+const at=(x,y,L)=>levels[L]?.[x+','+y];
+const lab=f=>f<0?'U'+-f:f===0?'EG':f+'. OG';
+const rgb=(c,s)=>`rgb(${c.map(v=>v*s|0)})`;
+const liftAt=(x,y,L)=>{const h=at(x,y,L);if(h==='gar')return x===2&&y===7?'tav':null;const l=LIFT[h];return l&&l[0]===x&&l[1]===y?h:null};
+const where=q=>{const h=at(q.x,q.y,q.L);if(HOUSE[h])return `Haus ${HOUSE[h].n}, ${lab(q.L-HOUSE[h].off)}`;return h==='gar'?`Garage, ${lab(q.L)}`:h==='pool'?'Hallenbad':q.L===-2?'Weg zum Hallenbad':`Passerelle (Tavanera ${lab(q.L)})`};
+const key=q=>q.L+','+q.x+','+q.y;
+function next(q){const n=[];for(const[a,b]of DIR)if(at(q.x+a,q.y+b,q.L))n.push({L:q.L,x:q.x+a,y:q.y+b});
+ const l=liftAt(q.x,q.y,q.L);if(l)for(let m=HOUSE[l].lv[0];m<=HOUSE[l].lv[1];m++)if(m!==q.L&&at(q.x,q.y,m))n.push({L:m,x:q.x,y:q.y});return n}
+function bfs(from){const d=new Map([[key(from),0]]),prev=new Map(),q=[from];for(let i=0;i<q.length;i++)for(const n of next(q[i])){const k=key(n);if(!d.has(k)){d.set(k,d.get(key(q[i]))+1);prev.set(k,q[i]);q.push(n)}}return{d,prev,cells:q}}
+function inLine(a,b){if(a.L!==b.L||(a.x!==b.x&&a.y!==b.y))return false;let x=a.x,y=a.y;while(x!==b.x||y!==b.y){x+=Math.sign(b.x-x);y+=Math.sign(b.y-y);if(!at(x,y,a.L))return false}return true}
+
+/* the picture is redrawn only when something changes; the other kid is painted on top afterwards */
+const pic=document.createElement('canvas');pic.width=480;pic.height=360;const V=pic.getContext('2d');
+function render(P,O){
+ const W=480,H=360,[dx,dy]=DIR[P.d],px=-dy*.66,py=dx*.66,ox=P.x+.5-dx*.35,oy=P.y+.5-dy*.35,Z=[],L=P.L;
+ const sky=V.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#f4efe6');sky.addColorStop(.5,'#6b625a');sky.addColorStop(.5,'#4a3f38');sky.addColorStop(1,at(P.x,P.y,L)==='gar'?'#8d949d':'#a8583f');
+ V.fillStyle=sky;V.fillRect(0,0,W,H);
+ for(let i=0;i<W;i++){
+  const cam=2*i/W-1,rx=dx+px*cam,ry=dy+py*cam;let mx=Math.floor(ox),my=Math.floor(oy);
+  const ddx=Math.abs(1/rx),ddy=Math.abs(1/ry),sx=rx<0?-1:1,sy=ry<0?-1:1;
+  let tx=(rx<0?ox-mx:mx+1-ox)*ddx,ty=(ry<0?oy-my:my+1-oy)*ddy,side,prev,n=0,enter=.05;const floors=[];
+  do{prev=[mx,my];const exit=Math.min(tx,ty);if(liftAt(mx,my,L))floors.push([enter,exit]);enter=exit;
+   if(tx<ty){tx+=ddx;mx+=sx;side=0}else{ty+=ddy;my+=sy;side=1}}while(at(mx,my,L)&&at(mx,my,L)!=='pool'&&++n<40);
+  const dist=Math.max(.05,side?ty-ddy:tx-ddx),hh=H/dist,top=(H-hh)/2;Z[i]=dist;
+  let u=side?ox+dist*rx:oy+dist*ry;u-=Math.floor(u);
+  const zone=at(...prev,L),s=Math.max(.3,(side?.82:1)*(1-dist/16));
+  const base=zone==='gar'?[170,175,182]:zone==='way'?[190,205,215]:HOUSE[zone]?HOUSE[zone].wall:[200,200,200];
+  V.fillStyle=rgb(base,s);V.fillRect(i,top,1,hh);
+  const part=(a,b,c,k=1)=>{V.fillStyle=rgb(c,s*k);V.fillRect(i,top+hh*a,1,hh*(b-a))};
+  const lift=liftAt(...prev,L),place=PLACE[L+','+prev];
+  if(at(mx,my,L)==='pool'){part(.1,.55,[190,230,250]);part(.55,1,[50,165,220],(u*8|0)%2?1:.85)}
+  else if(lift){part(0,1,[255,210,63]);if(u>.1&&u<.9){part(.14,1,[232,65,60]);if(u>.16&&u<.84)part(.2,1,[205,215,225],Math.abs(u-.5)<.012?.25:Math.abs(u-.5)<.17?1:.9)}
+   if(u>.3&&u<.7)part(.02,.12,[20,48,74]);if(Math.abs(u-.5)<.06)part(.04,.1,[120,255,140],1.3);if(u>.92&&u<.97)part(.5,.6,[20,48,74])}
+  else if(place&&u>.12&&u<.88){part(.2,.34,[20,48,74]);part(.4,1,place==='SKIRAUM'?[200,60,55]:[150,100,60],(u*10|0)%2?1:.8)}
+  else if(zone==='way'){if(u>.12&&u<.88){part(.22,.66,[150,200,235]);part(.52,.66,[245,248,252]);if(u>.46&&u<.5)part(.22,.66,[90,100,110])}}
+  else if(zone==='gar'){part(.62,.68,[240,195,40]);if(u<.08)part(0,1,[120,125,132])}
+  else if(u>.27&&u<.73){part(.2,1,[150,98,58]);if(u>.64&&u<.69)part(.58,.62,[240,210,110]);if(u>.45&&u<.55)part(.3,.34,[245,240,225])}
+  part(.97,1,[70,55,45]);
+  for(const[a,b]of floors){const y1=H/2+H/(2*Math.max(b,.05)),y2=Math.min(H,H/2+H/(2*Math.max(a,.05)));V.fillStyle='rgba(255,210,63,.9)';V.fillRect(i,y1,1,Math.max(1,y2-y1))}
+ }
+ const project=(x,y)=>{const a=x-ox,b=y-oy,depth=a*dx+b*dy;return{depth,sx:W/2*(1+(a*px+b*py)/.4356/depth)}};
+ const columns=(q,half)=>{const c=[];for(let i=Math.max(0,q.sx-half|0);i<Math.min(W,q.sx+half);i++)if(q.depth<Z[i])c.push(i);return c};
+ const signs=[];for(const k in levels[L]){const[x,y]=k.split(',').map(Number);if(liftAt(x,y,L))signs.push(project(x+.5,y+.5))}
+ for(const q of signs.filter(q=>q.depth>.3).sort((a,b)=>b.depth-a.depth)){const size=H/q.depth,h=size*.2,w=h*1.5,cols=columns(q,size*.3);if(!cols.length)continue;
+  V.save();V.beginPath();for(const i of cols)V.rect(i,0,1,H);V.clip();const y=H/2-size*.46;
+  V.fillStyle='#ffd23f';V.fillRect(q.sx-w/2,y,w,h);V.strokeStyle='#e8413c';V.lineWidth=Math.max(1,h/10);V.strokeRect(q.sx-w/2,y,w,h);
+  V.fillStyle='#14304a';V.font=`900 ${h*.56|0}px sans-serif`;V.textAlign='center';V.textBaseline='middle';V.fillText('⇅LIFT',q.sx,y+h/2+1,w*.92);V.restore()}
+ let buddy=null;
+ if(O.L===L){const q=project(O.x+.5,O.y+.5);if(q.depth>.3){const size=H/q.depth,cols=columns(q,size*.22);if(cols.length)buddy={x:q.sx,y:H/2+size*.46,s:size*.75/130,cols}}}
+ return buddy;
+}
+
+return function(args){
+ const two=net.on,role=two?(args.runnerHost===net.host?'run':'seek'):'seek';
+ const me=save.who,them=other(me),them_=WHO[them].name;
+ let P={...(role==='seek'?SEEK:RUN)},O={...(role==='seek'?RUN:SEEK)},time=-HEAD,cool=0,ride=null,result=null,buddy=null,drawn='',sent=0;
+ const every=args.every||.7,ai=two?null:{wait:0,goal:null,last:{...SEEK},t:.3};
+ const running=()=>!result&&!(role==='seek'&&time<0);
+ function act(k){
+  if(!running()||ride)return;
+  if(k==='l'||k==='r')P.d=(P.d+(k==='l'?3:1))%4;
+  else{if(cool>0)return;const s=k==='f'?1:-1,x=P.x+DIR[P.d][0]*s,y=P.y+DIR[P.d][1]*s;if(!at(x,y,P.L))return;P.x=x;P.y=y;cool=STEP;sent=0}
+ }
+ function finish(winner){if(result)return;const secs=Math.max(0,Math.round(time));let rec=false;
+  if(winner==='seek'&&role==='seek'&&!two)rec=record('jagd'+Math.round(every*10),secs);
+  if(two)net.score[(winner==='run')===args.runnerHost?'h':'g']++;
+  result={won:winner===role,secs,winner,rec};fanfare()}
+ function judge(){if(result||time<0||two&&!net.host)return;
+  const touch=P.L===O.L&&Math.abs(P.x-O.x)+Math.abs(P.y-O.y)<=1,w=touch?'seek':time>=LIMIT?'run':null;
+  if(w){if(two)send('jend',{w});finish(w)}}
+ /* computer runner: it only knows where you are when it sees you in a straight line or hears you nearby */
+ function computer(){
+  const c={L:O.L,x:O.x,y:O.y},near=bfs(P).d.get(key(c));
+  if(inLine(c,P)||near<=6){ai.last={L:P.L,x:P.x,y:P.y};ai.goal=null;ai.wait=0}
+  if(ai.wait>0){ai.wait--;return}
+  if(!ai.goal||key(ai.goal)===key(c)){
+   const mine=bfs(c),theirs=bfs(ai.last);
+   const good=mine.cells.filter(q=>mine.d.get(key(q))>4&&mine.d.get(key(q))<theirs.d.get(key(q))).sort((a,b)=>theirs.d.get(key(b))-theirs.d.get(key(a)));
+   if(ai.goal&&Math.random()<.5)ai.wait=2+Math.random()*5|0;
+   ai.goal=good.length?good[Math.random()*Math.min(12,good.length)|0]:null;
+   if(ai.wait>0)return}
+  let step;
+  if(ai.goal){const r=bfs(c);let q=ai.goal;while(r.prev.get(key(q))&&key(r.prev.get(key(q)))!==key(c))q=r.prev.get(key(q));step=q}
+  const far=bfs(ai.last).d;
+  if(!step||(near<=4&&far.get(key(step))<=far.get(key(c))))step=next(c).sort((a,b)=>far.get(key(b))-far.get(key(a)))[0];
+  if(step.L!==c.L)ai.t+=RIDE;
+  O={...step};
+ }
+ function minimap(){const s=11,X=x=>12+x*s,Y=y=>482+y*s;rr(6,476,242,240,10,'#0d2236');
+  for(const k in levels[P.L]){const[x,y]=k.split(',').map(Number),h=levels[P.L][k];
+   g.fillStyle=h==='gar'?'#8d949d':h==='way'?'#9cc7e6':h==='pool'?'#39a9dc':rgb(HOUSE[h].wall,1);g.fillRect(X(x),Y(y),s-1,s-1);
+   if(liftAt(x,y,P.L))rr(X(x)-2,Y(y)-2,s+3,s+3,2,'#ffd23f','#e8413c',2.5)}
+  g.save();g.translate(X(P.x)+5,Y(P.y)+5);g.rotate(P.d*Math.PI/2);poly([[0,-8],[7,6],[-7,6]],'#e8413c','#fff',2);g.restore()}
+ return{
+  key(k){if(KEYS[k])act(KEYS[k])},
+  up(q,dx,dy){if(Math.hypot(dx,dy)>25)act(KEYS[swipeDir(dx,dy)])},
+  msg(m){if(m.t==='jpos')O={L:m.L,x:m.x,y:m.y};if(m.t==='jend')finish(m.w)},
+  draw(dt){
+   if(!result){time+=dt;cool-=dt;
+    if(ride){ride.t-=dt;if(ride.t<=0){P.L=ride.L;ride=null;sent=0}}
+    if(ai){ai.t-=dt;if(ai.t<=0){ai.t+=every;computer()}}
+    if(two&&(sent-=dt)<=0){sent=.3;send('jpos',{L:P.L,x:P.x,y:P.y})}
+    judge()}
+   const id=[P.L,P.x,P.y,P.d,O.L,O.x,O.y].join();if(id!==drawn){drawn=id;buddy=render(P,O)}
+   g.fillStyle='#14304a';g.fillRect(0,0,W,H);
+   g.drawImage(pic,0,110);
+   if(buddy&&!(role==='seek'&&time<0)){g.save();g.beginPath();g.rect(0,110,W,360);g.clip();g.beginPath();for(const i of buddy.cols)g.rect(i,110,1.05,360);g.clip();kid(them,buddy.x,110+buddy.y,buddy.s,0);g.restore()}
+   text(role==='seek'?them_+' ist jetzt: '+where(O):'Du läufst weg. '+them_+' weiss, in welchem Stock du bist.',240,70,role==='seek'?19:15,'#ffd23f');
+   text('Du: '+where(P),240,95,16,'#fff');
+   const sign=liftAt(P.x,P.y,P.L)?['⇅ LIFT: Stockwerk wählen','#e8413c']:PLACE[P.L+','+P.x+','+P.y]?[PLACE[P.L+','+P.x+','+P.y],'#14304a']:null;
+   if(sign){rr(100,116,280,30,8,sign[1],'#fff',2);text(sign[0],240,132,17)}
+   minimap();
+   for(const[label,k,x,y]of[['▲','f',330,478],['↶','l',255,538],['▼','b',330,538],['↷','r',405,538]])button(label,x,y,70,52,()=>act(k),'#2f7fb5',26);
+   const l=liftAt(P.x,P.y,P.L);
+   if(ride)text('Lift fährt …',365,645,22,'#ffd23f');
+   else if(l&&running()){const floors=[];for(let f=HOUSE[l].lv[1];f>=HOUSE[l].lv[0];f--)floors.push(f);
+    floors.forEach((f,i)=>button(lab(f-HOUSE[l].off),255+(i%3)*75,608+(i/3|0)*56,70,46,()=>{if(f!==P.L&&!ride&&running())ride={L:f,t:RIDE}},f===P.L?'#8a8a8a':'#e8413c',17))}
+   else{text(role==='seek'?'Fang '+them_+'!':'Nicht erwischen lassen!',365,640,17);text('Lifte sind gelb',365,668,14,'#ffd23f')}
+   if(role==='seek'&&time<0){g.fillStyle='#14304a';g.fillRect(0,52,W,H-52);text('Augen zu!',240,200,36,'#ffd23f');text(String(Math.ceil(-time)),240,330,130);face(me,240,500,2);text(them_+' läuft davon…',240,610,22)}
+   topbar(role==='seek'?'Verfolgungsjagd':'Lauf weg!','⏱ '+Math.ceil(time<0?-time:Math.max(0,LIMIT-time))+' s');
+   if(result){btns=[];
+    const lines=[result.winner==='seek'?'Erwischt nach '+result.secs+' s':'Entkommen!'];
+    if(two)lines.push(nameOf(true)+' '+net.score.h+' : '+net.score.g+' '+nameOf(false),'Jetzt Rollen tauschen');else if(result.rec)lines.push('★ Neuer Rekord! ★');
+    panel(result.won?'Du gewinnst!':them_+' gewinnt!',lines,[['Nochmal',()=>launch('jagd',two?{runnerHost:!args.runnerHost}:{every})],['Karte',toMap]])}
+  },
+  _state:()=>({role,P,O,time,result,buddy:!!buddy}),_set(p,o,t){if(p)P={...p};if(o)O={...o};if(t!==undefined)time=t;if(ai)ai.t=1e9}
+ };
+}})();
+
 /* ---------- loop ---------- */
 go(titleScene());let last=0;
 function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;btns=[];scene.draw(dt);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__t={whereScene,solevalMenu,splashScene,acroScene,liftScene,poolScene,tableScene,sledScene,net,launch,save,solevalMenu,go,titleScene,mapScene,parkScene,frogScene,skiScene,mazeScene,get scene(){return scene}};
+window.__t={jagdScene,whereScene,solevalMenu,splashScene,acroScene,liftScene,poolScene,tableScene,sledScene,net,launch,save,solevalMenu,go,titleScene,mapScene,parkScene,frogScene,skiScene,mazeScene,get scene(){return scene}};
 </script>
 </body>
 </html>
