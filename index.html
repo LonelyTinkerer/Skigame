@@ -148,7 +148,7 @@ function onData(m){heard=Date.now();
  if(m.t==='where'){net.pos=m;return}
  if(m.r===net.round&&scene.msg)scene.msg(m)}
 function finishJoin(){if(net.on)return;net.on=true;net.score={h:0,g:0};fanfare();go(mapScene())}
-function launch(game,args={}){if(!net.on)return startGame(game,args,Math.random()*1e9|0);
+function launch(game,args={}){if(game==='park'&&args.lv==null)args={...args,lv:Math.min(save.best[bkey('park')]||0,LEVELS.length-1)};if(!net.on)return startGame(game,args,Math.random()*1e9|0);
  if(!net.host)return send('req',{game,args});
  const seed=Math.random()*1e9|0;net.round++;send('start',{game,args,seed});startGame(game,args,seed)}
 function startGame(game,a,seed){go(game==='jagd'?jagdScene(a):game==='where'?whereScene(seed):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='table'?tableScene(seed):game==='ice'?iceScene(seed):game==='sled'?(a&&a.diff!=null?sledScene(seed,a.diff):sledMenuScene()):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):game==='bakery'?bakeryScene(seed,a||{}):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
@@ -193,7 +193,7 @@ const PLACES=[
 let mapPos={x:147,y:430};
 function mapScene(){let target=null,t=0,me=mapPos;
  const to=p=>{target=p;beep(600,.05)};
- function medal(id){const v=save.best[bkey(id)];if(id==='pool')return'Wasserball';if(id==='sled'){const k=[2,1,0].find(q=>save.best[bkey('sled'+q)]!==undefined);return k===undefined?'Noch nicht gespielt':['Leicht ','Mittel ','Schwer '][k]+save.best[bkey('sled'+k)].toFixed(1)+' s'}if(id==='splash')return'Eltern holen';if(v===undefined)return'Noch nicht gespielt';return id==='table'?'Rekord '+v+' Sachen':id==='pool'?'':id==='acro'||id==='ice'?'Rekord '+v+' P.':id==='lift'?(v?'Rekord: '+v+' Stürze':'Ohne Sturz!'):id==='park'?'★'.repeat(v)+' Level':id==='frog'?'Bestes Level '+v:'Rekord '+v.toFixed(1)+' s'}
+ function medal(id){const v=save.best[bkey(id)];if(id==='pool')return'Wasserball';if(id==='sled'){const k=[2,1,0].find(q=>save.best[bkey('sled'+q)]!==undefined);return k===undefined?'Noch nicht gespielt':['Leicht ','Mittel ','Schwer '][k]+save.best[bkey('sled'+k)].toFixed(1)+' s'}if(id==='splash')return'Eltern holen';if(v===undefined)return'Noch nicht gespielt';return id==='table'?'Rekord '+v+' Sachen':id==='pool'?'':id==='acro'||id==='ice'?'Rekord '+v+' P.':id==='lift'?(v?'Rekord: '+v+' Stürze':'Ohne Sturz!'):id==='park'?'★ '+v+' von '+LEVELS.length+' Level':id==='frog'?'Bestes Level '+v:'Rekord '+v.toFixed(1)+' s'}
  let sent=0;return{draw(dt){t+=dt;
   if(net.on&&(sent-=dt)<=0){sent=.1;send('where',{x:me.x,y:me.y})}
   g.fillStyle='#eef6fc';g.fillRect(0,0,W,H);
@@ -247,7 +247,7 @@ function mapScene(){let target=null,t=0,me=mapPos;
   text(net.on?'Zusammen! Tippt auf einen Ort':'Tippe auf einen Ort',240,704,16,'#14304a')}}}
 
 /* ---------- 1. parking lot (sliding cars) ---------- */
-const LEVELS=["1221 5320 0420 1330 2321 3521 0120 5120 3421 4021 3020","1221 1031 2431 3220 5030 0120 2521 0420 4521 1321 4220","0221 5420 1021 2131 3220 3421 0521 2230 2531 4021 0121 5220","0221 3121 2321 5220 4220 0031 3031 3420 2420 0321 0521 0121 4421"];
+const LEVELS=["1221 5320 0420 1330 2321 3521 0120 5120 3421 4021 3020","2221 4130 2021 1121 4421 5120 4521 2521 1220","1221 1031 2431 3220 5030 0120 2521 0420 4521 1321 4220","3221 3331 4521 4421 2421 2220 5030 1320 0220 2021","2221 4120 1120 0421 2321 4320 3020 4021 5220 1521 0321","1221 2121 1420 2320 4030 3220 2531 5220 0321","0221 2521 3030 4220 2321 5220 4021 0521 2030 5420 0121 4121","0221 5420 1021 2131 3220 3421 0521 2230 2531 4021 0121 5220","2221 3121 5120 3021 0030 4421 1321 4220 2420 1021 0320 3521 0521","0221 3121 2321 5220 4220 0031 3031 3420 2420 0321 0521 0121 4421","2221 3420 5220 1331 0220 0020 4421 1120 4130 3021 1421","0221 5230 4220 3220 0531 2030 1321 3420 4420 4121","1221 4220 2020 2421 2531 1420 0420 3130 5130","0221 2521 5120 3220 4020 4420 1420 3020 2421 1321","0221 1330 2431 0020 4120 2220 4021 1121 3020 1021","0221 2220 5120 3220 2420 1131 4020 4421 1320","2221 4220 0130 5130 4021 3121 0421 4521 3431 2020","2221 0021 3521 2320 0120 3431 4030 0321 1131 1521 5020 5220","0221 3220 5020 0321 4321 3531 3121 2220 2420 0121 3431","1221 4130 5320 1321 0130 3521 1420 3130 2420 3421"];
 const COLS=['#e8413c','#3b82c4','#f2b134','#54a867','#9a6cc4','#e97fb0','#4cc0c0','#c98d55','#7b8794','#a3c644','#f07f3c','#5566bb','#888'];
 function parkScene(lv=0){let cars=LEVELS[lv].split(' ').map(s=>({x:+s[0],y:+s[1],l:+s[2],h:+s[3]})),moves=0,sel=null,won=0,hist=[],turnHost=true;const mine=()=>!net.on||turnHost===net.host;
  function solved(){if(!won){won=.01;fanfare();record('park',lv+1,true)}}
@@ -262,6 +262,7 @@ function parkScene(lv=0){let cars=LEVELS[lv].split(' ').map(s=>({x:+s[0],y:+s[1]
   if(won){won+=dt;cars[0].x+=dt*6}
   cars.forEach((c,i)=>{const o=sel&&sel.c===c?sel.off:0,x=OX+c.x*S+(c.h?o:0),y=OY+c.y*S+(c.h?0:o),w=(c.h?c.l:1)*S,h=(c.h?1:c.l)*S;car(x,y,w,h,COLS[i]);if(!i)face(save.who,x+w*.53,y+h/2+3,.62)});
   if(!net.on)button('Zurück',90,610,130,46,()=>{const m=hist.pop();if(m&&!won){cars[m[0]][m[1]]=m[2];moves--}},'#2f7fb5');button('Neu starten',net.on?175:260,610,130,46,()=>launch('park',{lv}),'#2f7fb5');
+  if(!won&&lv>0)button('◀ Level',20,664,130,40,()=>launch('park',{lv:lv-1}),'#7b8794',16);if(!won&&lv<LEVELS.length-1)button('Level ▶',330,664,130,40,()=>launch('park',{lv:lv+1}),'#7b8794',16);
   if(won>.9)panel('Frei!',[moves+' Züge',lv<LEVELS.length-1?'Jetzt ein schwereres?':'Alle Level gelöst!'],lv<LEVELS.length-1?[['Nächstes Level',()=>launch('park',{lv:lv+1})],['Karte',toMap]]:[['Karte',toMap]])},
  down(p){if(won||!mine())return;const cx=Math.floor((p.x-OX)/S),cy=Math.floor((p.y-OY)/S);const c=cars.find(c=>c.h?cy===c.y&&cx>=c.x&&cx<c.x+c.l:cx===c.x&&cy>=c.y&&cy<c.y+c.l);if(c){const[lo,hi]=range(c);sel={c,lo,hi,sx:p.x,sy:p.y,off:0}}},
  move(p){if(sel)sel.off=Math.max(sel.lo*S,Math.min(sel.hi*S,sel.c.h?p.x-sel.sx:p.y-sel.sy))},
