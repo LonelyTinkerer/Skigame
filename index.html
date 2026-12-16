@@ -273,6 +273,8 @@ function parkScene(lv=0){let cars=LEVELS[lv].split(' ').map(s=>({x:+s[0],y:+s[1]
 /* ---------- 2. street and ski lifts ---------- */
 function frogScene(level=1,seed=1){const R=60,rand=rng(seed),rnd=(a,b)=>a+rand()*(b-a);let turnHost=true,tl={h:3,g:3},winner='',sent=0,lives=3,x,row,state='play',t=0,best=11,msg='';
  // row 0 top station, 1-4 lift, 5 middle station, 6-9 road, 10 start
+ // some chairs already carry a skier: forbidden. Same on both phones (depends only on lane, chair number and seed)
+ const occupied=(r,c)=>((Math.imul(c+1000,2654435761)^Math.imul(r+7,40503)^Math.imul(seed|0,2246822519))>>>0)%100<38;
  const Y=r=>60+r*R; const speedUp=1+(level-1)*.25; const lanes={};
  [[1,70,150,250],[2,-85,120,235],[3,60,110,230],[4,-65,150,260]].forEach(([r,v,w,gap])=>lanes[r]={v:v*speedUp,w:Math.max(80,w-(level-1)*12),gap,o:rnd(0,gap),lift:true});
  [[6,-95,90,260],[7,70,140,330],[8,-130,70,300],[9,55,70,220]].forEach(([r,v,w,gap])=>lanes[r]={v:v*speedUp,w,gap,o:rnd(0,gap)});
@@ -293,19 +295,20 @@ function frogScene(level=1,seed=1){const R=60,rand=rng(seed),rnd=(a,b)=>a+rand()
   g.fillStyle='#6f7781';g.fillRect(0,Y(6),W,4*R);for(let r=7;r<10;r++){g.setLineDash([22,20]);line(0,Y(r),W,Y(r),'#fff',3);g.setLineDash([])}
   for(const r of[0,5,10]){rr(0,Y(r),W,R,0,r===5?'#d9e8f5':'#fff');[30,450].forEach(a=>tree(a,Y(r)+54,.9))}
   text('⛷ BERGSTATION',240,Y(0)+30,22,'#14304a');text('Mittelstation',240,Y(5)+30,15,'#5b7690');text('Talstation',240,Y(10)+45,15,'#5b7690');
-  let riding=null;
+  let riding=null,ridingOcc=false;
   for(const r in lanes){const l=lanes[r],y=Y(+r);if(mine())l.o+=l.v*dt;if(l.lift)line(0,y+8,W,y+8,'#dfe6ee',2);
-   for(const p of items(l)){if(l.lift){line(p+l.w/2,y+8,p+l.w/2,y+40,'#222',4);rr(p,y+38,l.w,14,6,'#e8413c',INK,2.5);rr(p,y+22,l.w,7,3,'#f2b134',INK,2);line(p+4,y+24,p+4,y+40,INK,3);line(p+l.w-4,y+24,p+l.w-4,y+40,INK,3);
-       if(+r===row&&x>p-10&&x<p+l.w+10)riding=l}
+   let ki=0;for(const p of items(l)){const cid=ki++-Math.floor(l.o/l.gap)-1,occ=l.lift&&occupied(+r,cid);if(l.lift){line(p+l.w/2,y+8,p+l.w/2,y+40,'#222',4);rr(p,y+38,l.w,14,6,'#e8413c',INK,2.5);rr(p,y+22,l.w,7,3,'#f2b134',INK,2);line(p+4,y+24,p+4,y+40,INK,3);line(p+l.w-4,y+24,p+l.w-4,y+40,INK,3);
+       if(occ){const c=p+l.w/2,jc=['#2f7fb5','#54a867','#8e44ad','#ff9f1c'][(cid%4+4)%4];rr(c-11,y+14,22,25,7,jc,INK,2.5);circ(c,y+8,8,'#f6cfa9',INK,2);g.beginPath();g.arc(c,y+6,8.5,Math.PI,0);g.fillStyle=jc;g.fill();line(c-14,y+22,c-20,y+36,INK,3);line(c+14,y+22,c+20,y+36,INK,3);circ(c,y-18,10,'#d5231d','#fff',2);line(c-5,y-18,c+5,y-18,'#fff',3)}
+       if(+r===row&&x>p-10&&x<p+l.w+10){riding=l;ridingOcc=occ}}
      else{car(p,y+9,l.w,42,l.w>120?'#f2b134':l.w>80?'#54a867':r==8?'#e8413c':'#3b82c4');if(l.w>120)text('POSTAUTO',p+l.w/2,y+30,14,INK);
        if(state==='play'&&mine()&&+r===row&&x+15>p+4&&x-15<p+l.w-4)die('Pass auf den Verkehr auf!')}}}
-  if(state==='play'&&mine()&&lanes[row]&&lanes[row].lift){if(!riding)die('Sessel verpasst!');else{x+=riding.v*dt;if(x<0||x>W)die('Zu weit mit dem Lift!')}}
+  if(state==='play'&&mine()&&lanes[row]&&lanes[row].lift){if(!riding)die('Sessel verpasst!');else if(ridingOcc)die('Der Sessel ist besetzt!');else{x+=riding.v*dt;if(x<0||x>W)die('Zu weit mit dem Lift!')}}
   if(state!=='lost')kid(mine()?save.who:other(save.who),x,Y(row)+54,.44,0);
   if(net.on&&mine()&&state==='play'&&(sent-=dt)<=0){sent=.05;snap()}
   topbar('Strasse & Lifte','Lv '+level+'  '+'♥'.repeat(Math.max(0,net.on?tl[turnHost?'h':'g']:lives)));
   if(t>0&&state==='play'){rr(50,Y(5)+10,380,40,10,'#e8413c','#fff');text(net.on?(mine()?'Jetzt bist du dran!':nameOf(turnHost)+' ist dran'):msg,240,Y(5)+31,18)}
   else if(net.on&&state==='play'&&(row!==10||!mine())){text(mine()?'Du bist dran':'Du schaust '+nameOf(turnHost)+' zu',240,Y(5)+44,15,'#c0271f')}
-  if(row===10&&mine()&&state==='play'&&t<=0){rr(40,Y(5)+13,400,34,10,'rgba(20,48,74,.9)');text('Tippen = vorwärts · Wischen = bewegen',240,Y(5)+31,14)}
+  if(row===10&&mine()&&state==='play'&&t<=0){rr(40,Y(5)+13,400,34,10,'rgba(20,48,74,.9)');text('Besetzte Sessel sind verboten!  ·  Wischen = bewegen',240,Y(5)+31,13)}
   if(state==='won')panel(net.on?winner+' gewinnt!':'Geschafft!',['Level '+level+' fertig','Jetzt wird es schneller'],[['Nächstes Level',()=>launch('frog',{level:level+1})],['Karte',toMap]]);
   if(state==='lost')panel('Oh nein!',[msg,'Keine Leben mehr'],[['Nochmal',()=>launch('frog',{level})],['Karte',toMap]])},
  _state:()=>({x,row,state,lives})}}
