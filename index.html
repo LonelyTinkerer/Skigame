@@ -152,7 +152,7 @@ function finishJoin(){if(net.on)return;net.on=true;net.score={h:0,g:0};fanfare()
 function launch(game,args={}){if(game==='park'&&args.lv==null)args={...args,lv:Math.min(save.best[bkey('park')]||0,LEVELS.length-1)};if(!net.on)return startGame(game,args,Math.random()*1e9|0);
  if(!net.host)return send('req',{game,args});
  const seed=Math.random()*1e9|0;net.round++;send('start',{game,args,seed});startGame(game,args,seed)}
-function startGame(game,a,seed){go(game==='jagd'?jagdScene(a):game==='where'?whereScene(seed):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='family'?familyScene():game==='table'?tableScene(seed):game==='ice'?iceScene(seed):game==='sled'?(a&&a.diff!=null?sledScene(seed,a.diff):sledMenuScene()):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):game==='bakery'?bakeryScene(seed,a||{}):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
+function startGame(game,a,seed){go(game==='jagd'?jagdScene(a):game==='where'?(a&&a.places?whereScene(seed,a.places):whereMenuScene()):game==='splash'?splashScene(seed):game==='acro'?acroScene():game==='lift'?liftScene(seed):game==='pool'?poolScene():game==='family'?familyScene():game==='table'?tableScene(seed):game==='ice'?iceScene(seed):game==='sled'?(a&&a.diff!=null?sledScene(seed,a.diff):sledMenuScene()):game==='park'?parkScene(a.lv||0):game==='frog'?frogScene(a.level||1,seed):game==='ski'?skiScene(seed):game==='bakery'?bakeryScene(seed,a||{}):mazeScene(seed,a.mode||(net.on?'team':'solo'),a))}
 function toMap(){if(net.on)send('map');go(mapScene())}
 function rng(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function lobbyScene(note){let typed='',mode='menu';leave();
@@ -249,24 +249,26 @@ function mapScene(){let target=null,t=0,me=mapPos;
 /* ---------- 1. parking lot (sliding cars) ---------- */
 const LEVELS=["1221 5320 0420 1330 2321 3521 0120 5120 3421 4021 3020","2221 4130 2021 1121 4421 5120 4521 2521 1220","1221 1031 2431 3220 5030 0120 2521 0420 4521 1321 4220","3221 3331 4521 4421 2421 2220 5030 1320 0220 2021","2221 4120 1120 0421 2321 4320 3020 4021 5220 1521 0321","1221 2121 1420 2320 4030 3220 2531 5220 0321","0221 2521 3030 4220 2321 5220 4021 0521 2030 5420 0121 4121","0221 5420 1021 2131 3220 3421 0521 2230 2531 4021 0121 5220","2221 3121 5120 3021 0030 4421 1321 4220 2420 1021 0320 3521 0521","0221 3121 2321 5220 4220 0031 3031 3420 2420 0321 0521 0121 4421","2221 3420 5220 1331 0220 0020 4421 1120 4130 3021 1421","0221 5230 4220 3220 0531 2030 1321 3420 4420 4121","1221 4220 2020 2421 2531 1420 0420 3130 5130","0221 2521 5120 3220 4020 4420 1420 3020 2421 1321","0221 1330 2431 0020 4120 2220 4021 1121 3020 1021","0221 2220 5120 3220 2420 1131 4020 4421 1320","2221 4220 0130 5130 4021 3121 0421 4521 3431 2020","2221 0021 3521 2320 0120 3431 4030 0321 1131 1521 5020 5220","0221 3220 5020 0321 4321 3531 3121 2220 2420 0121 3431","1221 4130 5320 1321 0130 3521 1420 3130 2420 3421"];
 const COLS=['#e8413c','#3b82c4','#f2b134','#54a867','#9a6cc4','#e97fb0','#4cc0c0','#c98d55','#7b8794','#a3c644','#f07f3c','#5566bb','#888'];
-function parkScene(lv=0){let cars=LEVELS[lv].split(' ').map(s=>({x:+s[0],y:+s[1],l:+s[2],h:+s[3]})),moves=0,sel=null,won=0,hist=[],turnHost=true;const mine=()=>!net.on||turnHost===net.host;
- function solved(){if(!won){won=.01;fanfare();record('park',lv+1,true)}}
+function parkScene(lv=0){let cars=LEVELS[lv].split(' ').map(s=>({x:+s[0],y:+s[1],l:+s[2],h:+s[3]})),moves=0,sel=null,won=0,hist=[],time=0,fin=null,bm=0,bfin=null;
+ function solved(){if(!won){won=.01;fin=time;fanfare();record('park',lv+1,true);if(net.on)send('park',{moves,done:1,time:fin})}}
  const S=72,OX=24,OY=130;
  function range(c){const occ=(x,y)=>cars.some(o=>o!==c&&(o.h?y===o.y&&x>=o.x&&x<o.x+o.l:x===o.x&&y>=o.y&&y<o.y+o.l));let lo=0,hi=0;const v=c.h?c.x:c.y,free=p=>c.h?!occ(p,c.y):!occ(c.x,p);
   while(v+lo-1>=0&&free(v+lo-1))lo--;while(v+hi+c.l<6&&free(v+hi+c.l))hi++;return[lo,hi]}
- return{msg(m){if(m.t==='park'){cars=m.cars;moves=m.moves;turnHost=m.turnHost;beep(300,.07);if(cars[0].x===4)solved()}},draw(dt){
-  g.fillStyle='#dce9f5';g.fillRect(0,0,W,H);topbar('Parkplatz','Züge '+moves);
-  text('Fahr das rote Auto rechts raus!',240,85,20,'#14304a');text(net.on?(mine()?'DU bist dran':nameOf(turnHost)+' ist dran')+' · Level '+(lv+1):'Level '+(lv+1)+' von '+LEVELS.length,240,110,net.on?19:15,'#c2571a');
+ return{msg(m){if(m.t==='park'){bm=m.moves;if(m.done)bfin={moves:m.moves,time:m.time}}},draw(dt){if(!won)time+=dt;
+  g.fillStyle='#dce9f5';g.fillRect(0,0,W,H);topbar('Parkplatz','Züge '+moves+' · '+Math.floor(fin===null?time:fin)+' s');
+  text('Fahr das rote Auto rechts raus!',240,85,20,'#14304a');text(net.on?(bfin?nameOf(!net.host)+' ist fertig!':nameOf(!net.host)+': '+bm+' Züge')+' · Level '+(lv+1):'Level '+(lv+1)+' von '+LEVELS.length,240,110,net.on?19:15,'#c2571a');
   rr(OX-8,OY-8,6*S+16,6*S+16,12,'#6f7781',INK,4);g.fillStyle='#6f7781';g.fillRect(OX+6*S,OY+2*S,24,S);text('➜',460,OY+2.5*S,26,'#ffd23f');
   for(let i=1;i<6;i++){line(OX+i*S,OY,OX+i*S,OY+6*S,'rgba(255,255,255,.25)',2);line(OX,OY+i*S,OX+6*S,OY+i*S,'rgba(255,255,255,.25)',2)}
   if(won){won+=dt;cars[0].x+=dt*6}
   cars.forEach((c,i)=>{const o=sel&&sel.c===c?sel.off:0,x=OX+c.x*S+(c.h?o:0),y=OY+c.y*S+(c.h?0:o),w=(c.h?c.l:1)*S,h=(c.h?1:c.l)*S;car(x,y,w,h,COLS[i]);if(!i)face(save.who,x+w*.53,y+h/2+3,.62)});
   if(!net.on)button('Zurück',90,610,130,46,()=>{const m=hist.pop();if(m&&!won){cars[m[0]][m[1]]=m[2];moves--}},'#2f7fb5');button('Neu starten',net.on?175:260,610,130,46,()=>launch('park',{lv}),'#2f7fb5');
   if(!won&&lv>0)button('◀ Level',20,664,130,40,()=>launch('park',{lv:lv-1}),'#7b8794',16);if(!won&&lv<LEVELS.length-1)button('Level ▶',330,664,130,40,()=>launch('park',{lv:lv+1}),'#7b8794',16);
-  if(won>.9)panel('Frei!',[moves+' Züge',lv<LEVELS.length-1?'Jetzt ein schwereres?':'Alle Level gelöst!'],lv<LEVELS.length-1?[['Nächstes Level',()=>launch('park',{lv:lv+1})],['Karte',toMap]]:[['Karte',toMap]])},
- down(p){if(won||!mine())return;const cx=Math.floor((p.x-OX)/S),cy=Math.floor((p.y-OY)/S);const c=cars.find(c=>c.h?cy===c.y&&cx>=c.x&&cx<c.x+c.l:cx===c.x&&cy>=c.y&&cy<c.y+c.l);if(c){const[lo,hi]=range(c);sel={c,lo,hi,sx:p.x,sy:p.y,off:0}}},
+  if(won>.9&&net.on&&!bfin)panel('Frei!',[moves+' Züge, '+fin.toFixed(1)+' s','Warte auf '+nameOf(!net.host)+' …'],[['Karte',toMap]]);
+  else if(won>.9&&net.on){const o=nameOf(!net.host),w=(a,b,u)=>a===b?'Unentschieden':a<b?'Du!':o+'!';panel('Frei!',['Du: '+moves+' Züge, '+fin.toFixed(1)+' s',o+': '+bfin.moves+' Züge, '+bfin.time.toFixed(1)+' s','Weniger Züge: '+w(moves,bfin.moves),'Schneller: '+w(fin,bfin.time)],[['Nächstes Level',()=>launch('park',{lv:Math.min(lv+1,LEVELS.length-1)})],['Karte',toMap]])}
+  else if(won>.9)panel('Frei!',[moves+' Züge',lv<LEVELS.length-1?'Jetzt ein schwereres?':'Alle Level gelöst!'],lv<LEVELS.length-1?[['Nächstes Level',()=>launch('park',{lv:lv+1})],['Karte',toMap]]:[['Karte',toMap]])},
+ down(p){if(won)return;const cx=Math.floor((p.x-OX)/S),cy=Math.floor((p.y-OY)/S);const c=cars.find(c=>c.h?cy===c.y&&cx>=c.x&&cx<c.x+c.l:cx===c.x&&cy>=c.y&&cy<c.y+c.l);if(c){const[lo,hi]=range(c);sel={c,lo,hi,sx:p.x,sy:p.y,off:0}}},
  move(p){if(sel)sel.off=Math.max(sel.lo*S,Math.min(sel.hi*S,sel.c.h?p.x-sel.sx:p.y-sel.sy))},
- up(){if(!sel)return;const{c,off}=sel,n=Math.round(off/S);sel=null;if(n){const a=c.h?'x':'y';hist.push([cars.indexOf(c),a,c[a]]);c[a]+=n;moves++;beep(300,.07);if(net.on){turnHost=!turnHost;send('park',{cars,moves,turnHost})}}
+ up(){if(!sel)return;const{c,off}=sel,n=Math.round(off/S);sel=null;if(n){const a=c.h?'x':'y';hist.push([cars.indexOf(c),a,c[a]]);c[a]+=n;moves++;beep(300,.07);if(net.on)send('park',{moves,done:0})}
   if(cars[0].x===4)solved()},
  _cars:()=>cars}}
 
@@ -314,7 +316,7 @@ function frogScene(level=1,seed=1){const R=60,rand=rng(seed),rnd=(a,b)=>a+rand()
  _state:()=>({x,row,state,lives})}}
 
 /* ---------- 3. ski race ---------- */
-function skiScene(seed=1){const LEN=7000,rand=rng(seed),rnd=(a,b)=>a+rand()*(b-a);let buddy=null,bfin=null,sent=0;let x=240,d=0,v=0,time=0,state='ready',count=2.5,pen=0,flash='',ft=0,stun=0,nrec=false,tx=null;
+function skiScene(seed=1){const LEN=7000,rand=rng(seed),rnd=(a,b)=>a+rand()*(b-a);let buddy=null,bfin=null,sent=0;let x=240,d=0,v=0,time=0,state='ready',count=2.5,pen=0,flash='',ft=0,stun=0,nrec=false,tx=null,swear=0,swearTxt='';
  const gates=[];for(let i=0,gx=240;i<20;i++){gx=Math.max(110,Math.min(370,gx+(i%2?1:-1)*rnd(60,150)));gates.push({d:450+i*325,x:gx,done:0})}
  const others=[];for(let i=0;i<22;i++)others.push({d:700+i*290+rnd(-80,80),x:rnd(50,430),vx:rnd(40,110)*(rand()<.5?-1:1),col:COLS[i%12],hit:false});
  const trees=[];for(let i=0;i<120;i++)trees.push({d:i*62,x:i%2?rnd(0,32):rnd(448,480)});
@@ -322,10 +324,11 @@ function skiScene(seed=1){const LEN=7000,rand=rng(seed),rnd=(a,b)=>a+rand()*(b-a
  return{msg(m){if(m.t==='pos')buddy=m;if(m.t==='fin')bfin=m.time},down(p){tx=p.x},move(p){tx=p.x},up(){tx=null},
  draw(dt){
   if(state==='ready'){count-=dt;if(count<=0){state='run';beep(900,.3)}}
+  if(swear>0)swear-=dt;
   if(state==='run'){time+=dt;stun=Math.max(0,stun-dt);
    const target=stun>0?90:keys.ArrowDown?430:keys.ArrowUp?160:300;v+=(target-v)*Math.min(1,dt*2);d+=v*dt;
    let dir=keys.ArrowLeft?-1:keys.ArrowRight?1:0;if(tx!==null&&Math.abs(tx-x)>6)dir=Math.sign(tx-x);x=Math.max(28,Math.min(452,x+dir*260*dt));
-   for(const q of gates)if(!q.done&&d>=q.d){if(Math.abs(x-q.x)<48){q.done=1;say('✓');beep(800,.08)}else{q.done=2;pen+=3;say('Tor verpasst +3 s');beep(160,.2)}}
+   for(const q of gates)if(!q.done&&d>=q.d){if(Math.abs(x-q.x)<48){q.done=1;say('✓');beep(800,.08)}else{q.done=2;stun=Math.max(stun,1.4);v=Math.min(v,90);swear=1.6;swearTxt=['%$#@&!','&*#!?!','@#$%!!','!?#*%&'][(rand()*4)|0];say('Tor verpasst – Zeit verloren!');beep(160,.2,'sawtooth')}}
    for(const o of others){o.x+=o.vx*dt;if(o.x<45||o.x>435){o.vx*=-1;o.x=Math.max(45,Math.min(435,o.x))}
     if(!o.hit&&Math.abs(o.d-d)<28&&Math.abs(o.x-x)<28){o.hit=true;pen+=2;stun=1;v=60;say('Zusammenstoss! +2 s');beep(100,.3,'sawtooth')}}
    if(d>=LEN){state='done';send('fin',{time:time+pen});nrec=record('ski',Math.round((time+pen)*10)/10);fanfare()}}
@@ -338,6 +341,7 @@ function skiScene(seed=1){const LEN=7000,rand=rng(seed),rnd=(a,b)=>a+rand()*(b-a
   for(const o of others){const y=Y(o.d);if(y<-50||y>H+50)continue;g.save();g.translate(o.x,y);if(o.hit)g.rotate(1.3);line(-12,8,12,8,INK,4);rr(-9,-22,18,24,7,o.col,INK,2);circ(0,-30,9,SKIN,INK,2);g.beginPath();g.arc(0,-32,10,Math.PI,0);g.fillStyle=o.col;g.fill();g.restore()}
   let by=0;if(buddy){by=Y(buddy.d);if(by>-40&&by<H+40){g.globalAlpha=.85;kid(other(save.who),buddy.x,by+12,.6,0,true);g.globalAlpha=1;text(nameOf(!net.host),buddy.x,by-72,14,'#2f7fb5','center','#fff')}}
   g.save();g.translate(x,230);g.rotate((keys.ArrowLeft||(tx!==null&&tx<x-6))?.15:(keys.ArrowRight||(tx!==null&&tx>x+6))?-.15:0);if(stun>0)g.rotate(Math.sin(stun*20)*.3);kid(save.who,0,12,.6,0,true);g.restore();
+  if(swear>0){const bx=Math.max(70,Math.min(410,x)),by2=150-Math.min(0,swear-1.4)*0;rr(bx-62,by2-30,124,38,14,'#fff',INK,3);poly([[bx-8,by2+8],[bx+6,by2+8],[bx,by2+24]],'#fff',INK,2);text(swearTxt,bx,by2-11,24,'#d5231d')}
   for(const t of trees){const y=Y(t.d);if(y>-60&&y<H+60)tree(t.x,y,1.2)}
   topbar('Skirennen','⏱ '+(time+pen).toFixed(1)+' s');rr(10,60,460*Math.min(1,d/LEN),7,3,'#e8413c');
   if(buddy&&(by<60||by>H))text(nameOf(!net.host)+(buddy.d>d?' ist vorne ▼':' ist hinten ▲'),240,85,17,'#2f7fb5','center','#fff');
@@ -957,16 +961,26 @@ const THINGS=[ // [name, question, icon drawn inside about 60x50 around 0,0]
  ['Sonnencreme','Wo war die Sonnencreme?',()=>{rr(-7,-25,14,9,3,'#e8413c',INK,2);poly([[-10,-17],[10,-17],[16,23],[-16,23]],'#ffc21c',INK,2);circ(0,5,6,'#fff');for(let i=0;i<8;i++){const a=i*.785;L(Math.cos(a)*8,5+Math.sin(a)*8,Math.cos(a)*11,5+Math.sin(a)*11,'#fff',2)}}],
  ['Badeanzug','Wo war der Badeanzug?',()=>{poly([[-17,-24],[-9,-24],[0,-10],[9,-24],[17,-24],[14,0],[20,12],[5,24],[-5,24],[-20,12],[-14,0]],'#e8418f',INK,2);L(-13,0,13,0,'#fff',4)}]];
 function thing(i,x,y,s){g.save();g.translate(x,y);g.scale(s,s);THINGS[i][2]();g.restore()}
-function whereScene(seed=1){const rand=rng(seed),LOOK=25,N=3;
+function whereMenuScene(){let t=0;
+ const lv=[['Leicht',4,'#54a867'],['Mittel',6,'#e8a13c'],['Schwer',8,'#e8413c'],['Profi',11,'#8e44ad']];
+ return{draw(dt){t+=dt||0;g.fillStyle='#4a3b33';g.fillRect(0,0,W,H);
+  topbar('Wo ist was?');text('Wie viele Orte?',240,100,28,'#ffd23f','center',INK);
+  lv.forEach(([n,p,c],i)=>{const y=135+i*135,go=()=>launch('where',{places:p}),v=save.best[bkey('where'+p)];
+   rr(24,y+6,432,112,18,'rgba(0,0,0,.35)');rr(24,y,432,112,18,'#fff7ea',c,4);
+   text(n,44,y+28,26,c,'left',INK);text(p+' Orte, '+(p>11?11:p)+' Sachen',44,y+62,16,'#14304a','left');
+   text(v===undefined?'Noch nicht gespielt':'Rekord '+v+' von 3',44,y+90,14,'#5c6b7a','left');
+   btns.push({x:24,y,w:432,h:112,fn:go});button('Los ▶',320,y+54,120,42,go,c,18)});
+  button('Karte',140,668,200,44,toMap,'#2f7fb5',20)}}}
+function whereScene(seed=1,P=11){const rand=rng(seed),LOOK=25,N=3;
  const mix=a=>{for(let i=a.length-1;i>0;i--){const j=rand()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
  // every thing shown once; 12 things in 11 places, so one place holds two
- const things=mix(THINGS.map((_,i)=>i)),rooms=mix(ROOMS.map((_,i)=>i)),at=[];things.forEach((k,i)=>at[k]=i<11?rooms[i]:rooms[(rand()*11)|0]);
- const ask=mix(THINGS.map((_,i)=>i)).slice(0,N);
+ const allT=mix(THINGS.map((_,i)=>i)),things=P>=11?allT:allT.slice(0,P),slots=mix(ROOMS.map((_,i)=>i)).slice(0,P),at=[];things.forEach((k,i)=>at[k]=i<P?i:(rand()*P)|0);
+ const ask=mix(things.slice()).slice(0,N);
  let phase='look',left=LOOK,q=0,score=0,chosen=-1,buddy=null,rec=false;
  const cell=r=>({x:8+(r%3)*156,y:138+Math.floor(r/3)*132,w:152,h:126});
  function start(){if(phase==='look'){phase='ask';beep(700,.1)}}
  function answer(r){if(phase!=='ask')return;chosen=r;const ok=r===at[ask[q]];if(ok)score++;beep(ok?800:150,.2,ok?'triangle':'sawtooth');phase='shown'}
- function next(){if(phase!=='shown')return;if(q<N-1){q++;phase='ask';chosen=-1}else{phase='end';rec=record('where',score,true);if(score===N)fanfare();if(net.on)send('wo',{sc:score})}}
+ function next(){if(phase!=='shown')return;if(q<N-1){q++;phase='ask';chosen=-1}else{phase='end';rec=record('where'+P,score,true);if(score===N)fanfare();if(net.on)send('wo',{sc:score})}}
  return{
  msg(m){if(m.t==='wo')buddy=m.sc},
  key(k){if(k===' '||k==='Enter'){start();next()}},
@@ -976,12 +990,12 @@ function whereScene(seed=1){const rand=rng(seed),LOOK=25,N=3;
   rr(8,60,464,70,12,'#fff',INK,2.5);
   if(phase==='look')text('Merk dir, wo alles liegt!',240,95,22,'#14304a');
   else if(phase!=='end'){thing(ask[q],48,95,.95);text(THINGS[ask[q]][1],262,83,19,'#14304a');
-   text(phase==='ask'?'Tippe auf den Ort':chosen===at[ask[q]]?'Richtig!':'Falsch – es war hier: '+ROOMS[at[ask[q]]],262,112,15,phase==='ask'?'#c2571a':chosen===at[ask[q]]?'#2e8b47':'#d5231d')}
+   text(phase==='ask'?'Tippe auf den Ort':chosen===at[ask[q]]?'Richtig!':'Falsch – es war hier: '+ROOMS[slots[at[ask[q]]]],262,112,15,phase==='ask'?'#c2571a':chosen===at[ask[q]]?'#2e8b47':'#d5231d')}
   else text('Fertig!',240,95,26,'#14304a');
-  ROOMS.forEach((name,r)=>{const c=cell(r),right=phase==='shown'&&r===at[ask[q]],wrong=phase==='shown'&&r===chosen&&!right;
+  slots.forEach((rm,r)=>{const name=ROOMS[rm],c=cell(r),right=phase==='shown'&&r===at[ask[q]],wrong=phase==='shown'&&r===chosen&&!right;
    rr(c.x,c.y,c.w,c.h,10,right?'#c9f0d2':wrong?'#ffd0cc':'#f3e6d0',right?'#2e8b47':wrong?'#d5231d':'#8a6a4a',right||wrong?6:3);
    text(name,c.x+c.w/2,c.y+16,name.length>13?13:15,'#14304a');
-   const here=THINGS.map((_,k)=>k).filter(k=>at[k]===r&&(phase==='look'||right||phase==='end'));
+   const here=things.filter(k=>at[k]===r&&(phase==='look'||right||phase==='end'));
    here.forEach((k,i)=>{const x=c.x+c.w/2+(here.length>1?(i?36:-36):0);thing(k,x,c.y+66,here.length>1?.9:1.25);text(THINGS[k][0],x,c.y+(here.length>1&&i?116:104),here.length>1?10:12,'#5a3820')});
    if(!here.length)rr(c.x+c.w/2-20,c.y+34,40,78,4,'#b98a5e',INK,2),circ(c.x+c.w/2+10,c.y+75,3,'#ffd23f');
    if(phase==='ask')btns.push({x:c.x,y:c.y,w:c.w,h:c.h,fn:()=>answer(r)})});
@@ -991,7 +1005,7 @@ function whereScene(seed=1){const rand=rng(seed),LOOK=25,N=3;
   if(phase==='look')button('Bereit!',140,668,200,44,start,'#e8413c',22);
   if(phase==='shown')button('Weiter',140,668,200,44,next,'#e8413c',22);
   if(phase==='end'){const o=net.on?WHO[other(save.who)].name:'';
-   panel(score===N?'Alles richtig!':score+' von '+N,!net.on?[score===N?'Super Gedächtnis!':'Versuch es nochmal!',rec?'★ Neuer Rekord! ★':'']:['Du: '+score+' von '+N,o+': '+(buddy===null?'spielt noch …':buddy+' von '+N)],[['Neue Runde',()=>launch('where')],['Karte',toMap]])}},
+   panel(score===N?'Alles richtig!':score+' von '+N,!net.on?[score===N?'Super Gedächtnis!':'Versuch es nochmal!',rec?'★ Neuer Rekord! ★':'']:['Du: '+score+' von '+N,o+': '+(buddy===null?'spielt noch …':buddy+' von '+N)],[['Neue Runde',()=>launch('where',{places:P})],['Level',()=>launch('where')],['Karte',toMap]])}},
  _state:()=>({phase,q,score,at,ask,buddy}),_start:start,_answer:answer,_next:next}}
 
 /* ---------- 4b. Soleval chase: one runs, one follows, in still 3D pictures ---------- */
