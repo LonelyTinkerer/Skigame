@@ -759,8 +759,8 @@ function liftScene(seed=1){const rand=rng(seed),LEN=4600,PY=500,LIVES=3;const ph
  function end(s){state=s;if(s==='done'){fanfare();if(!net.on)nrec=record('lift',falls)}}
  return{down(p){touch=p.x<240?-1:1},move(p){if(touch)touch=p.x<240?-1:1},up(){touch=0},
  msg(m){if(m.t==='steer')buddy=m.s;if(m.t==='lf'){d=m.d;x=m.x;falls=m.falls;stun=m.stun;count=m.count;if(m.state!==state){state=m.state;if(state==='done')fanfare();if(state==='lost')beep(120,.4,'sawtooth')}}},
- draw(dt){T+=dt;const mineS=keys.ArrowLeft?-1:keys.ArrowRight?1:touch;
-  if(auth()){const steer=net.on?(mineS+buddy)/2:mineS;
+ draw(dt){T+=dt;const rawS=keys.ArrowLeft?-1:keys.ArrowRight?1:touch,mineS=net.on?(net.host?Math.min(0,rawS):Math.max(0,rawS)):rawS;
+  if(auth()){const steer=net.on?Math.max(-1,Math.min(1,mineS+(net.host?Math.max(0,buddy):Math.min(0,buddy)))):mineS;
    if(state==='ready'){count-=dt;if(count<=0){state='run';beep(900,.3)}}
    else if(state==='run'){
     if(stun>0){stun-=dt;if(stun<=0){x=center(d);vx=0}}
@@ -787,7 +787,7 @@ function liftScene(seed=1){const rand=rng(seed),LEN=4600,PY=500,LIVES=3;const ph
   topbar('Schlepplift','♥'.repeat(Math.max(0,LIVES-falls)));rr(10,60,460*Math.min(1,d/LEN),7,3,'#e8413c');
   const f=drift(d+120);if(f){rr(150,78,180,38,10,'#ffd23f',INK,2.5);text(f>0?'Zug nach rechts ➜':'⬅ Zug nach links',240,98,16,INK)}
   if(state!=='done'&&state!=='lost')dpad(240,672,['ArrowLeft','ArrowRight']);
-  if(state==='ready'){text(String(Math.ceil(count)),240,250,90,'#e8413c','center','#fff');text(net.on?'Ein Bügel für zwei: zusammen lenken!':'Bleib auf der Spur!',240,320,19,'#14304a','center','#fff')}
+  if(state==='ready'){text(String(Math.ceil(count)),240,250,90,'#e8413c','center','#fff');text(net.on?(net.host?'Du lenkst nur nach LINKS ⬅ – dein Partner nach rechts!':'Du lenkst nur nach RECHTS ➜ – dein Partner nach links!'):'Bleib auf der Spur!',240,320,19,'#14304a','center','#fff')}
   if(state==='done')panel('Oben!',[falls?falls+' mal gestürzt':'Ohne Sturz!',net.on?'Super Team!':nrec?'★ Neuer Rekord! ★':''],[['Nochmal',()=>launch('lift')],['Karte',toMap]]);
   if(state==='lost')panel('Abgehängt!',['Dreimal gestürzt',Math.round(100*d/LEN)+' % geschafft'],[['Nochmal',()=>launch('lift')],['Karte',toMap]])},
  _state:()=>({d,x,vx,c:center(d+40),f:drift(d+25),state,falls})}}
