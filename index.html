@@ -1050,8 +1050,8 @@ const HOUSE={tav:{n:'Tavanera',off:0,lv:[-2,3],wall:[226,160,135]},
  val:{n:'Valatscha',off:3,lv:[3,5],wall:[238,208,130]},
  mie:{n:'Miez',off:4,lv:[3,5],wall:[176,208,142]},
  cur:{n:'Curtschin',off:4,lv:[5,8],wall:[192,170,218]}};
-const levels={};
-function cell(L,x,y,h){(levels[L]??={})[x+','+y]=h}
+const levels={},G={};
+function cell(L,x,y,h){(levels[L]??={})[x+','+y]=h;(G[L]??=new Array(1024))[y*32+x]=h}
 function path(h,pts,L){for(let i=1;i<pts.length;i++){let[x,y]=pts[i-1];const[a,b]=pts[i];cell(L,x,y,h);while(x!==a||y!==b){x+=Math.sign(a-x);y+=Math.sign(b-y);cell(L,x,y,h)}}}
 const SHAPE={tav:[[[0,0],[1,0],[1,1],[2,1],[2,14]]],val:[[[10,5],[10,13]]],
  mie:[[[10,14],[10,18],[11,18],[11,19],[12,19],[12,20]]],
@@ -1062,28 +1062,78 @@ for(let x=3;x<=9;x++)cell(3,x,10,'way');
 for(let x=11;x<=17;x++)cell(5,x,10,'way');
 for(let y=15;y<=18;y++)cell(-2,2,y,'way');
 cell(-2,2,19,'pool');
+// niches in the corridor walls: whoever stands in one cannot be seen
+const niche={};
+const NICHES={tav:[[3,4],[3,6],[3,8],[3,12],[1,5],[1,9],[1,13]],val:[[9,6],[9,12],[11,7],[11,12]],mie:[[9,15],[9,17],[11,16]],cur:[[17,3],[19,5],[17,7],[19,9],[17,11],[19,12],[17,13]]};
+for(const h in NICHES)for(let L=HOUSE[h].lv[0];L<=HOUSE[h].lv[1];L++)NICHES[h].forEach(([x,y])=>{if(!G[L]?.[y*32+x]){cell(L,x,y,h);niche[L+','+x+','+y]=1}});
+const isNiche=(x,y,L)=>!!niche[L+','+x+','+y];
+// stairwells at the ends of the corridors
+const STAIRS={tav:[[2,14],[0,0]],val:[[10,5]],mie:[[12,20]],cur:[[16,0],[20,15]]};
 const LIFT={tav:[2,7],val:[10,8],mie:[10,16],cur:[18,5]};
 const PLACE={'0,2,13':'SKIRAUM','5,10,11':'KIOSK','5,18,3':'RÉCEPTION','-2,2,19':'HALLENBAD'};
 
 const DIR=[[0,-1],[1,0],[0,1],[-1,0]],KEYS={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'};
-const SEEK={L:-1,x:2,y:12,d:0},RUN={L:-1,x:2,y:8,d:0},HEAD=8,LIMIT=150,STEP=.26,RIDE=1.4;
-const at=(x,y,L)=>levels[L]?.[x+','+y];
+const SEEK={L:-1,x:2,y:12,d:0},RUN={L:-1,x:2,y:8,d:0},HEAD=8,LIMIT=150,STEP=.26,RIDE=1.4,STAIR=2.2;
+const at=(x,y,L)=>x<0||y<0||x>31||y>31?undefined:G[L]?.[y*32+x];
 const lab=f=>f<0?'U'+-f:f===0?'EG':f+'. OG';
 const rgb=(c,s)=>`rgb(${c.map(v=>v*s|0)})`;
+const stairsAt=(x,y,L)=>{const h=at(x,y,L);return HOUSE[h]&&STAIRS[h].some(([a,b])=>a===x&&b===y)?h:null};
 const liftAt=(x,y,L)=>{const h=at(x,y,L);if(h==='gar')return x===2&&y===7?'tav':null;const l=LIFT[h];return l&&l[0]===x&&l[1]===y?h:null};
 const where=q=>{const h=at(q.x,q.y,q.L);if(HOUSE[h])return `Haus ${HOUSE[h].n}, ${lab(q.L-HOUSE[h].off)}`;return h==='gar'?`Garage, ${lab(q.L)}`:h==='pool'?'Hallenbad':q.L===-2?'Weg zum Hallenbad':`Passerelle (Tavanera ${lab(q.L)})`};
 const key=q=>q.L+','+q.x+','+q.y;
 function next(q){const n=[];for(const[a,b]of DIR)if(at(q.x+a,q.y+b,q.L))n.push({L:q.L,x:q.x+a,y:q.y+b});
- const l=liftAt(q.x,q.y,q.L);if(l)for(let m=HOUSE[l].lv[0];m<=HOUSE[l].lv[1];m++)if(m!==q.L&&at(q.x,q.y,m))n.push({L:m,x:q.x,y:q.y});return n}
+ const l=liftAt(q.x,q.y,q.L);if(l)for(let m=HOUSE[l].lv[0];m<=HOUSE[l].lv[1];m++)if(m!==q.L&&at(q.x,q.y,m))n.push({L:m,x:q.x,y:q.y});
+ const st=stairsAt(q.x,q.y,q.L);if(st)for(const m of[q.L-1,q.L+1])if(m>=HOUSE[st].lv[0]&&m<=HOUSE[st].lv[1]&&at(q.x,q.y,m)===st)n.push({L:m,x:q.x,y:q.y});return n}
 function bfs(from){const d=new Map([[key(from),0]]),prev=new Map(),q=[from];for(let i=0;i<q.length;i++)for(const n of next(q[i])){const k=key(n);if(!d.has(k)){d.set(k,d.get(key(q[i]))+1);prev.set(k,q[i]);q.push(n)}}return{d,prev,cells:q}}
 function inLine(a,b){if(a.L!==b.L||(a.x!==b.x&&a.y!==b.y))return false;let x=a.x,y=a.y;while(x!==b.x||y!==b.y){x+=Math.sign(b.x-x);y+=Math.sign(b.y-y);if(!at(x,y,a.L))return false}return true}
+
+const hs=(a,b)=>{let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+const frc=v=>v-Math.floor(v);
+const fl=(z,L)=>HOUSE[z]?L-HOUSE[z].off:-1;
+// floors and ceilings as seen in Soleval: blue / brown carpet upstairs, black studded rubber on the ground floor and below, pine boards or board-formed concrete overhead
+function floorCol(z,L,wx,wy){const f=fl(z,L);
+ if(z==='gar'){const n=hs(wx*12,wy*12);return[122+n*12,126+n*12,132+n*12]}
+ if(z==='way'||f<=0){const fx=frc(wx*6)-.5,fy=frc(wy*6)-.5;return fx*fx+fy*fy<.09?[72,74,82]:[38,39,45]}
+ const n=hs(wx*30,wy*30);return f>=2?[28+n*14,60+n*14,118+n*16]:[96+n*10,76+n*10,76+n*10]}
+function ceilCol(z,L,wx,wy){const f=fl(z,L),lc=Math.floor(wx),lr=Math.floor(wy);
+ if(z==='gar'||(z!=='way'&&f<0)){const n=hs(wx*5,wy*5);
+  if(frc(wy/3)>.45&&frc(wy/3)<.55&&frc(wx)>.2&&frc(wx)<.8)return[250,252,255,1];
+  const k=frc(wy*4)<.05?.85:1;return[(98+n*14)*k,(94+n*14)*k,(92+n*14)*k]}
+ if((lc+lr)%3===0&&frc(wx)>.28&&frc(wx)<.72&&frc(wy)>.28&&frc(wy)<.72)return[255,248,215,1];
+ const along=z==='way'?wy:wx,other=z==='way'?wx:wy,q=along*7,k=(.88+.24*hs(Math.floor(q),Math.floor(other/1.6)))*(frc(q)<.08?.7:1)*(frc(other/1.6)<.015?.7:1);
+ return[205*k,152*k,96*k]}
+let img,PD;
+function paintFloorCeil(ox,oy,dx,dy,px,py,L){const W=480,H=360;if(!img){img=V.createImageData(480,360);PD=img.data}
+ for(let y=0;y<H;y++){const rd=180/Math.abs(y+.5-180),ceil=y<180,sh=Math.max(.3,1-rd/16);
+  for(let x=0;x<W;x++){const cam=2*x/W-1,wx=ox+rd*(dx+px*cam),wy=oy+rd*(dy+py*cam),z=at(Math.floor(wx),Math.floor(wy),L);
+   let c=z===undefined?[60,50,45]:ceil?ceilCol(z,L,wx,wy):floorCol(z,L,wx,wy);const k=c[3]?Math.max(.7,sh):sh,o=(y*W+x)*4;
+   PD[o]=c[0]*k;PD[o+1]=c[1]*k;PD[o+2]=c[2]*k;PD[o+3]=255}}
+ V.putImageData(img,0,0)}
+function houseWall(part,u,f,cab,wh){const board=frc(u*8)<.05;
+ if(f>=1){
+  if(cab){part(0,.07,[150,150,148]);
+   if(wh<.22){part(.07,1,[142,142,138]);if(frc(u*3)<.04)part(.07,1,[110,110,106])}
+   else if(f===1&&wh<.5){part(.07,1,[196,40,40]);if(Math.abs(u-.5)<.012)part(.07,1,[130,20,20]);if(u>.44&&u<.47)part(.5,.56,[210,210,210])}
+   else{if(Math.abs(u-.5)<.012)part(.07,1,[176,176,170]);if((u>.43&&u<.46)||(u>.54&&u<.57))part(.5,.55,[120,120,118]);
+    if(wh>.86&&u>.3&&u<.7){part(.24,.64,[56,112,60]);if(u>.4&&u<.6)part(.62,.95,[28,28,32])}}}
+  else{if(board)part(0,1,[170,118,62]);
+   if(f===1&&wh<.25&&u>.2&&u<.8){part(.2,.7,[90,62,40]);if(Math.abs(u-.5)<.18)part(.26,.64,[120,84,44])}
+   else if(u>.1&&u<.9){part(.28,.66,[140,92,46]);if(u>.13&&u<.87){part(.31,.63,[206,223,236]);if(Math.abs(u-.5)<.014||Math.abs(u-.32)<.01||Math.abs(u-.68)<.01)part(.31,.63,[140,92,46])}}
+   if(u>.18&&u<.82&&wh>.5)part(.74,.9,[32,50,92])}}
+ else if(f===0){if(board)part(0,1,[176,124,68]);
+  if(wh<.18&&u>.12&&u<.88){part(.12,1,[190,208,220]);if(Math.abs(u-.5)<.012)part(.12,1,[60,70,80])}
+  else if(wh>.8&&u>.2&&u<.8){part(.28,.7,[246,240,228]);part(.34,.4,[214,62,50])}}
+ else{for(const k of[.18,.36,.54,.72,.9])part(k-.004,k+.004,[132,132,128]);
+  if(wh<.42){part(.06,1,[232,150,22]);for(let k=0;k<=5;k++)if(Math.abs(u-k*.2)<.008)part(.06,1,[150,92,8]);
+   if(frc(u*5)>.3&&frc(u*5)<.7){part(.12,.22,[110,70,10]);part(.26,.3,[110,70,10])}if(frc(u*5)>.7&&frc(u*5)<.78)part(.5,.54,[235,235,235])}
+  else if(wh<.62){part(.2,1,[190,45,40]);if(u>.3&&u<.7)part(.22,1,[170,34,30]);if(u>.6&&u<.66)part(.52,.56,[215,215,215])}
+  else if(wh<.8&&u>.2&&u<.8){part(.2,1,[206,206,202]);if(u<.26||u>.74)part(.2,1,[60,110,172]);part(.2,.24,[60,110,172])}}}
 
 /* the picture is redrawn only when something changes; the other kid is painted on top afterwards */
 const pic=document.createElement('canvas');pic.width=480;pic.height=360;const V=pic.getContext('2d');
 function render(P,O){
  const W=480,H=360,[dx,dy]=DIR[P.d],px=-dy*.66,py=dx*.66,ox=P.x+.5-dx*.35,oy=P.y+.5-dy*.35,Z=[],L=P.L;
- const sky=V.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#f4efe6');sky.addColorStop(.5,'#6b625a');sky.addColorStop(.5,'#4a3f38');sky.addColorStop(1,at(P.x,P.y,L)==='gar'?'#8d949d':'#a8583f');
- V.fillStyle=sky;V.fillRect(0,0,W,H);
+ paintFloorCeil(ox,oy,dx,dy,px,py,L);
  for(let i=0;i<W;i++){
   const cam=2*i/W-1,rx=dx+px*cam,ry=dy+py*cam;let mx=Math.floor(ox),my=Math.floor(oy);
   const ddx=Math.abs(1/rx),ddy=Math.abs(1/ry),sx=rx<0?-1:1,sy=ry<0?-1:1;
@@ -1093,29 +1143,32 @@ function render(P,O){
   const dist=Math.max(.05,side?ty-ddy:tx-ddx),hh=H/dist,top=(H-hh)/2;Z[i]=dist;
   let u=side?ox+dist*rx:oy+dist*ry;u-=Math.floor(u);
   const zone=at(...prev,L),s=Math.max(.3,(side?.82:1)*(1-dist/16));
-  const base=zone==='gar'?[170,175,182]:zone==='way'?[190,205,215]:HOUSE[zone]?HOUSE[zone].wall:[200,200,200];
+  const fF=fl(zone,L),nich=isNiche(...prev,L),stair=stairsAt(...prev,L),cab=side?ry<0:rx<0,wh=hs(mx*7+side*3,my*13+L*5);
+  const base=nich?[112,108,102]:zone==='gar'?[160,163,168]:zone==='way'?[214,166,108]:HOUSE[zone]?(fF>=1?(cab?[236,236,230]:[214,162,106]):fF===0?[208,160,104]:[158,158,154]):[200,200,200];
   V.fillStyle=rgb(base,s);V.fillRect(i,top,1,hh);
   const part=(a,b,c,k=1)=>{V.fillStyle=rgb(c,s*k);V.fillRect(i,top+hh*a,1,hh*(b-a))};
   const lift=liftAt(...prev,L),place=PLACE[L+','+prev];
   if(at(mx,my,L)==='pool'){part(.1,.55,[190,230,250]);part(.55,1,[50,165,220],(u*8|0)%2?1:.85)}
   else if(lift){part(0,1,[255,210,63]);if(u>.1&&u<.9){part(.14,1,[232,65,60]);if(u>.16&&u<.84)part(.2,1,[205,215,225],Math.abs(u-.5)<.012?.25:Math.abs(u-.5)<.17?1:.9)}
    if(u>.3&&u<.7)part(.02,.12,[20,48,74]);if(Math.abs(u-.5)<.06)part(.04,.1,[120,255,140],1.3);if(u>.92&&u<.97)part(.5,.6,[20,48,74])}
+  else if(stair){part(0,1,[150,36,34]);if(u>.22&&u<.78){part(.16,1,[188,50,46]);if(u<.26||u>.74)part(.16,1,[110,26,26]);if(u>.58&&u<.66)part(.52,.56,[205,205,210])}if(u>.3&&u<.7)part(.05,.13,[250,250,250])}
   else if(place&&u>.12&&u<.88){part(.2,.34,[20,48,74]);part(.4,1,place==='SKIRAUM'?[200,60,55]:[150,100,60],(u*10|0)%2?1:.8)}
-  else if(zone==='way'){if(u>.12&&u<.88){part(.22,.66,[150,200,235]);part(.52,.66,[245,248,252]);if(u>.46&&u<.5)part(.22,.66,[90,100,110])}}
+  else if(nich){part(0,.05,[60,56,52]);for(let k=1;k<6;k++)part(k/6-.004,k/6+.004,[88,84,80]);part(.62,.68,[84,78,72])}
+  else if(zone==='way'){if(u>.1&&u<.9){part(.24,.64,[150,100,52]);if(u>.13&&u<.87){part(.27,.61,[205,222,235]);if(Math.abs(u-.5)<.015||Math.abs(u-.31)<.01||Math.abs(u-.69)<.01)part(.27,.61,[150,100,52])}}if(u>.15&&u<.85)part(.74,.88,[32,50,92])}
   else if(zone==='gar'){part(.62,.68,[240,195,40]);if(u<.08)part(0,1,[120,125,132])}
-  else if(u>.27&&u<.73){part(.2,1,[150,98,58]);if(u>.64&&u<.69)part(.58,.62,[240,210,110]);if(u>.45&&u<.55)part(.3,.34,[245,240,225])}
+  else if(HOUSE[zone])houseWall(part,u,fF,cab,wh);
   part(.97,1,[70,55,45]);
   for(const[a,b]of floors){const y1=H/2+H/(2*Math.max(b,.05)),y2=Math.min(H,H/2+H/(2*Math.max(a,.05)));V.fillStyle='rgba(255,210,63,.9)';V.fillRect(i,y1,1,Math.max(1,y2-y1))}
  }
  const project=(x,y)=>{const a=x-ox,b=y-oy,depth=a*dx+b*dy;return{depth,sx:W/2*(1+(a*px+b*py)/.4356/depth)}};
  const columns=(q,half)=>{const c=[];for(let i=Math.max(0,q.sx-half|0);i<Math.min(W,q.sx+half);i++)if(q.depth<Z[i])c.push(i);return c};
- const signs=[];for(const k in levels[L]){const[x,y]=k.split(',').map(Number);if(liftAt(x,y,L))signs.push(project(x+.5,y+.5))}
+ const signs=[];for(const k in levels[L]){const[x,y]=k.split(',').map(Number);if(liftAt(x,y,L))signs.push({...project(x+.5,y+.5),t:'⇅LIFT',bg:'#ffd23f',fg:'#14304a',ln:'#e8413c'});else if(stairsAt(x,y,L))signs.push({...project(x+.5,y+.5),t:'TREPPE',bg:'#f4f4f4',fg:'#a52622',ln:'#a52622'})}
  for(const q of signs.filter(q=>q.depth>.3).sort((a,b)=>b.depth-a.depth)){const size=H/q.depth,h=size*.2,w=h*1.5,cols=columns(q,size*.3);if(!cols.length)continue;
   V.save();V.beginPath();for(const i of cols)V.rect(i,0,1,H);V.clip();const y=H/2-size*.46;
-  V.fillStyle='#ffd23f';V.fillRect(q.sx-w/2,y,w,h);V.strokeStyle='#e8413c';V.lineWidth=Math.max(1,h/10);V.strokeRect(q.sx-w/2,y,w,h);
-  V.fillStyle='#14304a';V.font=`900 ${h*.56|0}px sans-serif`;V.textAlign='center';V.textBaseline='middle';V.fillText('⇅LIFT',q.sx,y+h/2+1,w*.92);V.restore()}
+  V.fillStyle=q.bg;V.fillRect(q.sx-w/2,y,w,h);V.strokeStyle=q.ln;V.lineWidth=Math.max(1,h/10);V.strokeRect(q.sx-w/2,y,w,h);
+  V.fillStyle=q.fg;V.font=`900 ${h*.56|0}px sans-serif`;V.textAlign='center';V.textBaseline='middle';V.fillText(q.t,q.sx,y+h/2+1,w*.92);V.restore()}
  let buddy=null;
- if(O.L===L){const q=project(O.x+.5,O.y+.5);if(q.depth>.3){const size=H/q.depth,cols=columns(q,size*.22);if(cols.length)buddy={x:q.sx,y:H/2+size*.46,s:size*.75/130,cols}}}
+ if(O.L===L&&!(isNiche(O.x,O.y,L)&&Math.abs(P.x-O.x)+Math.abs(P.y-O.y)>1)){const q=project(O.x+.5,O.y+.5);if(q.depth>.3){const size=H/q.depth,cols=columns(q,size*.22);if(cols.length)buddy={x:q.sx,y:H/2+size*.46,s:size*.75/130,cols}}}
  return buddy;
 }
 
@@ -1123,7 +1176,7 @@ return function(args){
  const two=net.on,role=two?(args.runnerHost===net.host?'run':'seek'):'seek';
  const me=save.who,them=other(me),them_=WHO[them].name;
  let P={...(role==='seek'?SEEK:RUN)},O={...(role==='seek'?RUN:SEEK)},time=-HEAD,cool=0,ride=null,result=null,buddy=null,drawn='',sent=0;
- const every=args.every||.7,ai=two?null:{wait:0,goal:null,last:{...SEEK},t:.3};
+ const every=args.every||.7,ai=two?null:{wait:0,goal:null,last:{...SEEK},t:.3,hide:0,nich:false};
  const running=()=>!result&&!(role==='seek'&&time<0);
  function act(k){
   if(!running()||ride)return;
@@ -1141,24 +1194,29 @@ return function(args){
  function computer(){
   const c={L:O.L,x:O.x,y:O.y},near=bfs(P).d.get(key(c));
   if(inLine(c,P)||near<=6){ai.last={L:P.L,x:P.x,y:P.y};ai.goal=null;ai.wait=0}
+  if(isNiche(c.x,c.y,c.L)){
+   if(ai.goal&&ai.nich&&key(ai.goal)===key(c)){ai.hide=9+Math.random()*12|0;ai.goal=null;ai.nich=false}
+   if(ai.hide>0&&near>2){ai.hide--;return}}else ai.hide=0;
   if(ai.wait>0){ai.wait--;return}
   if(!ai.goal||key(ai.goal)===key(c)){
    const mine=bfs(c),theirs=bfs(ai.last);
    const good=mine.cells.filter(q=>mine.d.get(key(q))>4&&mine.d.get(key(q))<theirs.d.get(key(q))).sort((a,b)=>theirs.d.get(key(b))-theirs.d.get(key(a)));
    if(ai.goal&&Math.random()<.5)ai.wait=2+Math.random()*5|0;
-   ai.goal=good.length?good[Math.random()*Math.min(12,good.length)|0]:null;
+   ai.goal=good.length?good[Math.random()*Math.min(12,good.length)|0]:null;ai.nich=false;
+   const nl=mine.cells.filter(q=>isNiche(q.x,q.y,q.L)&&mine.d.get(key(q))>=1&&mine.d.get(key(q))<=9&&mine.d.get(key(q))<theirs.d.get(key(q))-2).sort((a,b)=>mine.d.get(key(a))-mine.d.get(key(b)));
+   if(nl.length&&Math.random()<.45){ai.goal=nl[Math.random()*Math.min(3,nl.length)|0];ai.nich=true}
    if(ai.wait>0)return}
   let step;
   if(ai.goal){const r=bfs(c);let q=ai.goal;while(r.prev.get(key(q))&&key(r.prev.get(key(q)))!==key(c))q=r.prev.get(key(q));step=q}
   const far=bfs(ai.last).d;
   if(!step||(near<=4&&far.get(key(step))<=far.get(key(c))))step=next(c).sort((a,b)=>far.get(key(b))-far.get(key(a)))[0];
-  if(step.L!==c.L)ai.t+=RIDE;
+  if(step.L!==c.L)ai.t+=liftAt(c.x,c.y,c.L)?RIDE:STAIR;
   O={...step};
  }
  function minimap(){const s=11,X=x=>12+x*s,Y=y=>482+y*s;rr(6,476,242,240,10,'#0d2236');
   for(const k in levels[P.L]){const[x,y]=k.split(',').map(Number),h=levels[P.L][k];
-   g.fillStyle=h==='gar'?'#8d949d':h==='way'?'#9cc7e6':h==='pool'?'#39a9dc':rgb(HOUSE[h].wall,1);g.fillRect(X(x),Y(y),s-1,s-1);
-   if(liftAt(x,y,P.L))rr(X(x)-2,Y(y)-2,s+3,s+3,2,'#ffd23f','#e8413c',2.5)}
+   g.fillStyle=isNiche(x,y,P.L)?'#4a4036':h==='gar'?'#8d949d':h==='way'?'#9cc7e6':h==='pool'?'#39a9dc':rgb(HOUSE[h].wall,1);g.fillRect(X(x),Y(y),s-1,s-1);
+   if(liftAt(x,y,P.L))rr(X(x)-2,Y(y)-2,s+3,s+3,2,'#ffd23f','#e8413c',2.5);else if(stairsAt(x,y,P.L))rr(X(x)-2,Y(y)-2,s+3,s+3,2,'#f4f4f4','#a52622',2.5)}
   g.save();g.translate(X(P.x)+5,Y(P.y)+5);g.rotate(P.d*Math.PI/2);poly([[0,-8],[7,6],[-7,6]],'#e8413c','#fff',2);g.restore()}
  return{
   key(k){if(KEYS[k])act(KEYS[k])},
@@ -1176,15 +1234,17 @@ return function(args){
    if(buddy&&!(role==='seek'&&time<0)){g.save();g.beginPath();g.rect(0,110,W,360);g.clip();g.beginPath();for(const i of buddy.cols)g.rect(i,110,1.05,360);g.clip();kid(them,buddy.x,110+buddy.y,buddy.s,0);g.restore()}
    text(role==='seek'?them_+' ist jetzt: '+where(O):'Du läufst weg. '+them_+' weiss, in welchem Stock du bist.',240,70,role==='seek'?19:15,'#ffd23f');
    text('Du: '+where(P),240,95,16,'#fff');
-   const sign=liftAt(P.x,P.y,P.L)?['⇅ LIFT: Stockwerk wählen','#e8413c']:PLACE[P.L+','+P.x+','+P.y]?[PLACE[P.L+','+P.x+','+P.y],'#14304a']:null;
+   const sign=liftAt(P.x,P.y,P.L)?['⇅ LIFT: Stockwerk wählen','#e8413c']:stairsAt(P.x,P.y,P.L)?['▲▼ TREPPENHAUS','#a52622']:isNiche(P.x,P.y,P.L)?['NISCHE – hier bist du versteckt','#4a4036']:PLACE[P.L+','+P.x+','+P.y]?[PLACE[P.L+','+P.x+','+P.y],'#14304a']:null;
    if(sign){rr(100,116,280,30,8,sign[1],'#fff',2);text(sign[0],240,132,17)}
    minimap();
    for(const[label,k,x,y]of[['▲','f',330,478],['↶','l',255,538],['▼','b',330,538],['↷','r',405,538]])button(label,x,y,70,52,()=>act(k),'#2f7fb5',26);
    const l=liftAt(P.x,P.y,P.L);
-   if(ride)text('Lift fährt …',365,645,22,'#ffd23f');
+   const st=stairsAt(P.x,P.y,P.L);
+   if(ride)text(ride.s?'Treppe …':'Lift fährt …',365,645,22,'#ffd23f');
    else if(l&&running()){const floors=[];for(let f=HOUSE[l].lv[1];f>=HOUSE[l].lv[0];f--)floors.push(f);
     floors.forEach((f,i)=>button(lab(f-HOUSE[l].off),255+(i%3)*75,608+(i/3|0)*56,70,46,()=>{if(f!==P.L&&!ride&&running())ride={L:f,t:RIDE}},f===P.L?'#8a8a8a':'#e8413c',17))}
-   else{text(role==='seek'?'Fang '+them_+'!':'Nicht erwischen lassen!',365,640,17);text('Lifte sind gelb',365,668,14,'#ffd23f')}
+   else if(st&&running()){[['Treppe hoch ▲',1],['Treppe runter ▼',-1]].forEach(([t,dl],i)=>{const m=P.L+dl,ok=m>=HOUSE[st].lv[0]&&m<=HOUSE[st].lv[1]&&at(P.x,P.y,m)===st;button(t,255+i*112,608,108,46,()=>{if(ok&&!ride&&running())ride={L:m,t:STAIR,s:1}},ok?'#a52622':'#8a8a8a',14)})}
+   else{const hid=role==='run'&&isNiche(P.x,P.y,P.L);text(hid?'Versteckt! Pssst …':role==='seek'?'Fang '+them_+'! Schau in Nischen':'Versteck dich in Nischen!',365,640,hid?18:14,hid?'#9cf0a8':'#fff');text('Lift gelb · Treppe rot',365,668,13,'#ffd23f')}
    if(role==='seek'&&time<0){g.fillStyle='#14304a';g.fillRect(0,52,W,H-52);text('Augen zu!',240,200,36,'#ffd23f');text(String(Math.ceil(-time)),240,330,130);face(me,240,500,2);text(them_+' läuft davon…',240,610,22)}
    topbar(role==='seek'?'Verfolgungsjagd':'Lauf weg!','⏱ '+Math.ceil(time<0?-time:Math.max(0,LIMIT-time))+' s');
    if(result){btns=[];
